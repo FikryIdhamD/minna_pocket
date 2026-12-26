@@ -33,6 +33,6 @@ RUN mkdir -p "${ANDROID_HOME}/cmdline-tools" \
 RUN yes | sdkmanager --licenses > /dev/null \
     && sdkmanager "platform-tools" "platforms;android-36" "build-tools;35.0.0" "ndk;27.0.12077973"
 
-RUN git clone --depth 1 -b stable https://github.com/flutter/flutter.git "${FLUTTER_HOME}" \
+RUN git clone --depth 1 -b 3.32.8 https://github.com/flutter/flutter.git "${FLUTTER_HOME}" \
     && flutter config --no-analytics \
     && flutter precache --android
