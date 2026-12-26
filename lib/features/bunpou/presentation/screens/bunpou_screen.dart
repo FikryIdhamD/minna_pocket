@@ -8,6 +8,7 @@ import '../../../../shared/domain/providers/settings_provider.dart';
 import '../../../../shared/theme/app_colors.dart';
 import '../../../../shared/theme/app_spacing.dart';
 import '../../../../shared/theme/text_theme.dart';
+import '../../../../shared/utils/app_helpers.dart';
 import '../../../../shared/utils/strings.dart';
 import '../../../../shared/widgets/async_view.dart';
 import '../../../../shared/widgets/content_blocks.dart';
@@ -46,9 +47,9 @@ class BunpouScreen extends ConsumerWidget {
 
         final nums = manifest?.lesson(lesson)?.section('bunpou')?.numbers ??
             [for (final x in l.sections.bunpou) x.no];
-        final idx = nums.indexOf(no);
-        final prevNo = idx > 0 ? nums[idx - 1] : null;
-        final nextNo = idx >= 0 && idx + 1 < nums.length ? nums[idx + 1] : null;
+        final nav = neighborNumbers(nums, no);
+        final prevNo = nav.prev;
+        final nextNo = nav.next;
         final ctxText = _bunpouContext(b);
 
         return SectionScaffold(

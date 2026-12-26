@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -11,6 +13,7 @@ import '../../../../shared/utils/strings.dart';
 import '../../../../shared/widgets/app_icon.dart';
 import '../../../../shared/widgets/async_view.dart';
 import '../../../../shared/widgets/jp_text_view.dart';
+import '../../../../shared/widgets/surface_card.dart';
 import '../../domain/providers/route_for_ref.dart';
 import '../../domain/providers/search_providers.dart';
 
@@ -23,29 +26,52 @@ class SearchScreen extends ConsumerStatefulWidget {
 
 class _SearchScreenState extends ConsumerState<SearchScreen> {
   final TextEditingController _ctl = TextEditingController();
+  Timer? _debounce;
   String _query = '';
+  String _debouncedQuery = '';
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _ctl.dispose();
     super.dispose();
   }
 
+  void _onQueryChanged(String v) {
+    _debounce?.cancel();
+    if (v.trim().isEmpty) {
+      setState(() {
+        _query = v;
+        _debouncedQuery = '';
+      });
+      return;
+    }
+    setState(() => _query = v);
+    _debounce = Timer(const Duration(milliseconds: 180), () {
+      if (!mounted) return;
+      setState(() => _debouncedQuery = _query.trim());
+    });
+  }
+
   void _setQuery(String v) {
+    _debounce?.cancel();
     if (_ctl.text != v) {
       _ctl.value = TextEditingValue(
         text: v,
         selection: TextSelection.collapsed(offset: v.length),
       );
     }
-    setState(() => _query = v);
+    setState(() {
+      _query = v;
+      _debouncedQuery = v.trim();
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
     final history = ref.watch(userDataProvider.select((u) => u.searchHistory));
-    final trimmed = _query.trim();
+    final activeQuery = _debouncedQuery;
 
     return Scaffold(
       appBar: AppBar(
@@ -54,7 +80,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           controller: _ctl,
           autofocus: true,
           textInputAction: TextInputAction.search,
-          onChanged: (v) => setState(() => _query = v),
+          onChanged: _onQueryChanged,
           decoration: InputDecoration(
             hintText: S.searchHint,
             border: InputBorder.none,
@@ -78,9 +104,11 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: Sizes.maxContentWidth),
-            child: trimmed.isEmpty
+            child: _query.trim().isEmpty
                 ? _historyView(history, p)
-                : _resultsView(trimmed, p),
+                : (activeQuery.isEmpty
+                    ? const SkeletonList()
+                    : _resultsView(activeQuery, p)),
           ),
         ),
       ),
@@ -172,21 +200,11 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                     style: AppText.overline.copyWith(color: p.inkMuted),
                   ),
                 ),
-                Container(
-                  decoration: BoxDecoration(
-                    color: p.surface,
-                    borderRadius: Radii.lgAll,
-                    border: Border.all(color: p.border),
-                  ),
-                  child: Column(
-                    children: [
-                      for (var i = 0; i < byType[type]!.length; i++) ...[
-                        if (i > 0)
-                          Divider(height: 1, thickness: 1, color: p.border),
-                        _resultTile(query, byType[type]![i], p),
-                      ],
-                    ],
-                  ),
+                DividedCard(
+                  children: [
+                    for (final entry in byType[type]!)
+                      _resultTile(query, entry, p),
+                  ],
                 ),
                 const SizedBox(height: Sp.x3),
               ],

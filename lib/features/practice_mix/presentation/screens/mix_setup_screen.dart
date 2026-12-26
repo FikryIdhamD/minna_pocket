@@ -10,6 +10,7 @@ import '../../../../shared/theme/app_spacing.dart';
 import '../../../../shared/theme/text_theme.dart';
 import '../../../../shared/utils/strings.dart';
 import '../../../../shared/widgets/async_view.dart';
+import '../../../../shared/widgets/surface_card.dart';
 import '../../domain/providers/mix_providers.dart';
 
 class MixSetupScreen extends ConsumerStatefulWidget {
@@ -78,29 +79,20 @@ class _MixSetupScreenState extends ConsumerState<MixSetupScreen> {
                     const SizedBox(height: Sp.x4),
                     Text('Jenis soal', style: AppText.bodyStrong),
                     const SizedBox(height: Sp.x1),
-                    Container(
-                      decoration: BoxDecoration(
-                        color: p.surface,
-                        borderRadius: Radii.lgAll,
-                        border: Border.all(color: p.border),
-                      ),
-                      child: Column(
-                        children: [
-                          CheckboxListTile(
-                            title: const Text('Mondaishuu'),
-                            value: _useMs,
-                            onChanged: (v) =>
-                                setState(() => _useMs = v ?? false),
-                          ),
-                          Divider(height: 1, thickness: 1, color: p.border),
-                          CheckboxListTile(
-                            title: const Text('Kuis kosakata'),
-                            value: _useVocab,
-                            onChanged: (v) =>
-                                setState(() => _useVocab = v ?? false),
-                          ),
-                        ],
-                      ),
+                    DividedCard(
+                      children: [
+                        CheckboxListTile(
+                          title: const Text('Mondaishuu'),
+                          value: _useMs,
+                          onChanged: (v) => setState(() => _useMs = v ?? false),
+                        ),
+                        CheckboxListTile(
+                          title: const Text('Kuis kosakata'),
+                          value: _useVocab,
+                          onChanged: (v) =>
+                              setState(() => _useVocab = v ?? false),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: Sp.x4),
                     Text('Jumlah soal', style: AppText.bodyStrong),
@@ -117,12 +109,7 @@ class _MixSetupScreenState extends ConsumerState<MixSetupScreen> {
                           setState(() => _count = v.first),
                     ),
                     const SizedBox(height: Sp.x4),
-                    Container(
-                      decoration: BoxDecoration(
-                        color: p.surface,
-                        borderRadius: Radii.lgAll,
-                        border: Border.all(color: p.border),
-                      ),
+                    SurfaceCard(
                       child: SwitchListTile(
                         title: const Text('Fokus kelemahan'),
                         subtitle: const Text(

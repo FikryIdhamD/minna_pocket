@@ -7,10 +7,10 @@ import '../../../../services/audio_service/domain/providers/audio_controller.dar
 import '../../../../services/content_service/domain/providers/content_providers.dart';
 import '../../../../services/progress_service/domain/providers/user_data_provider.dart';
 import '../../../../shared/domain/models/lesson.dart';
-import '../../../../shared/domain/models/mondaishuu.dart';
 import '../../../../shared/theme/app_colors.dart';
 import '../../../../shared/theme/app_spacing.dart';
 import '../../../../shared/theme/text_theme.dart';
+import '../../../../shared/utils/app_helpers.dart';
 import '../../../../shared/utils/strings.dart';
 import '../../../../shared/widgets/app_icon.dart';
 import '../../../../shared/widgets/async_view.dart';
@@ -19,11 +19,11 @@ import '../../../../shared/widgets/book_image.dart';
 import '../../../../shared/widgets/jp_text_view.dart';
 import '../../../../shared/widgets/kana_text_field.dart';
 import '../../../../shared/widgets/section_scaffold.dart';
+import '../../../../shared/widgets/surface_card.dart';
 import '../../../ai_assist/data/datasource/ai_key_store.dart';
 import '../../../ai_assist/domain/providers/ai_session.dart';
 import '../../../ai_assist/domain/repositories/ai_prompts.dart';
 import '../../../ai_assist/presentation/widgets/ai_panel.dart';
-import '../../../bunkei_reibun/presentation/screens/bunkei_screen.dart';
 
 const _circled = ['①', '②', '③', '④', '⑤', '⑥'];
 
@@ -57,8 +57,6 @@ class _MondaiScreenState extends ConsumerState<MondaiScreen> {
     final p = context.palette;
     final lessonAsync = ref.watch(lessonProvider(widget.lesson));
     final manifest = ref.watch(manifestProvider).valueOrNull;
-    final audio = ref.watch(audioControllerProvider);
-    ref.watch(userDataProvider.select((u) => u.answers));
     final ud = ref.read(userDataProvider.notifier);
     final aiOn = ref.watch(aiEnabledProvider).valueOrNull ?? false;
 
@@ -86,11 +84,11 @@ class _MondaiScreenState extends ConsumerState<MondaiScreen> {
         final nums =
             secMeta?.numbers ?? [for (final x in l.sections.mondai) x.no];
         final audioNums = secMeta?.audioNumbers ?? const <int>[];
-        final idx = nums.indexOf(widget.no);
-        final prevNo = idx > 0 ? nums[idx - 1] : null;
-        final nextNo = idx >= 0 && idx + 1 < nums.length ? nums[idx + 1] : null;
-        final msSet =
-            _msForLesson(manifest?.mondaishuu ?? const [], widget.lesson);
+        final nav = neighborNumbers(nums, widget.no);
+        final prevNo = nav.prev;
+        final nextNo = nav.next;
+        final msSet = mondaishuuForLesson(
+            manifest?.mondaishuu ?? const [], widget.lesson);
         final cdLabel = (m.cdTrack ?? '').replaceAll('CD', '');
 
         return SectionScaffold(
@@ -191,36 +189,17 @@ class _MondaiScreenState extends ConsumerState<MondaiScreen> {
               ),
               const SizedBox(height: Sp.x4),
             ],
-            Container(
-              decoration: BoxDecoration(
-                color: p.surface,
-                borderRadius: Radii.lgAll,
-                border: Border.all(color: p.border),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: Column(children: [
-                for (var i = 0; i < m.questions.length; i++) ...[
-                  if (i > 0) Divider(height: 1, thickness: 1, color: p.border),
-                  _questionRow(m, i, audio, ud, p),
-                ],
-              ]),
-            ),
+            DividedCard(children: [
+              for (var i = 0; i < m.questions.length; i++)
+                _MondaiQuestionRow(
+                  mondai: m,
+                  index: i,
+                  ud: ud,
+                  inputBuilder: (q) => _questionInput(m.kind, q, ud),
+                ),
+            ]),
             const SizedBox(height: Sp.x4),
-            Container(
-              padding: const EdgeInsets.all(Sp.x3),
-              decoration: BoxDecoration(
-                borderRadius: Radii.mdAll,
-                border: Border.all(color: p.border),
-              ),
-              child:
-                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                AppIcon(AppIcons.info, size: 18, color: p.inkMuted),
-                const SizedBox(width: Sp.x2),
-                Expanded(
-                    child: Text(S.noKeyMondai,
-                        style: AppText.bodySm.copyWith(color: p.inkMuted))),
-              ]),
-            ),
+            const NoKeyInfoBox(),
             if (aiOn || msSet != null) ...[
               const SizedBox(height: Sp.x3),
               Wrap(spacing: Sp.x3, runSpacing: Sp.x2, children: [
@@ -389,62 +368,49 @@ class _MondaiScreenState extends ConsumerState<MondaiScreen> {
     );
   }
 
-  Widget _questionRow(
-      Mondai m, int i, AudioState audio, UserDataNotifier ud, AppPalette p) {
-    final q = m.questions[i];
-    final seg = m.kind.isListening ? m.questionSegment(i) : null;
-    final isActive = seg != null &&
-        audio.playing &&
-        audio.positionSec >= seg.t.start - 0.05 &&
-        audio.positionSec < seg.t.end + 0.3;
-
-    return Container(
-      color: isActive ? p.highlightBg : null,
-      padding: const EdgeInsets.symmetric(horizontal: Sp.x4, vertical: Sp.x3),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        if (seg != null) ...[
-          SegmentPlayButton(range: seg.t, tag: '${m.id}#q$i'),
-          const SizedBox(width: Sp.x2),
-        ],
-        if (q.no != null)
-          SizedBox(
-            width: 28,
-            child: Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text('${q.no})',
-                  style: AppText.bodyStrong.copyWith(color: p.inkMuted)),
-            ),
-          ),
-        Expanded(child: _questionInput(m.kind, q, ud)),
-      ]),
-    );
-  }
-
   Widget _questionInput(
       MondaiKind kind, MondaiQuestion q, UserDataNotifier ud) {
+    Widget watchAnswer(String key, Widget Function(String current) builder) {
+      return Consumer(
+        builder: (_, ref, __) {
+          final current =
+              ref.watch(userDataProvider.select((u) => u.answers[key] ?? ''));
+          return builder(current);
+        },
+      );
+    }
+
     switch (kind) {
       case MondaiKind.listenWrite:
         final key = '${q.id}#0';
-        return KanaTextField(
-          key: ValueKey('md_listen_$key'),
-          initial: ud.answer(key) ?? '',
-          onChanged: (v) => ud.setAnswer(key, v),
-          hint: S.typeAnswer,
+        return watchAnswer(
+          key,
+          (current) => KanaTextField(
+            key: ValueKey('md_listen_$key'),
+            initial: current,
+            onChanged: (v) => ud.setAnswer(key, v),
+            hint: S.typeAnswer,
+          ),
         );
       case MondaiKind.listenChoiceImage:
         final key = '${q.id}#0';
-        final current = ud.answer(key);
         return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           if (q.image != null) ...[
             BookImage(q.image!),
             const SizedBox(height: Sp.x2),
           ],
-          _numberChoiceChips(
-              q.options ?? 3, current, (v) => ud.setAnswer(key, v)),
+          watchAnswer(
+            key,
+            (current) => _numberChoiceChips(
+                q.options ?? 3, current, (v) => ud.setAnswer(key, v)),
+          ),
         ]);
       case MondaiKind.listenTrueFalse:
         final key = '${q.id}#0';
-        return _tfChips(ud.answer(key), (v) => ud.setAnswer(key, v));
+        return watchAnswer(
+          key,
+          (current) => _tfChips(current, (v) => ud.setAnswer(key, v)),
+        );
       case MondaiKind.trueFalse:
         final key = '${q.id}#0';
         if (q.image != null) {
@@ -453,8 +419,11 @@ class _MondaiScreenState extends ConsumerState<MondaiScreen> {
               children: [
                 BookImage(q.image!),
                 const SizedBox(height: Sp.x2),
-                _numberChoiceChips(q.options ?? 2, ud.answer(key),
-                    (v) => ud.setAnswer(key, v)),
+                watchAnswer(
+                  key,
+                  (current) => _numberChoiceChips(
+                      q.options ?? 2, current, (v) => ud.setAnswer(key, v)),
+                ),
               ]);
         }
         return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -462,22 +431,27 @@ class _MondaiScreenState extends ConsumerState<MondaiScreen> {
             JpTextView(q.linesJp[0]),
             const SizedBox(height: Sp.x2),
           ],
-          _tfChips(ud.answer(key), (v) => ud.setAnswer(key, v)),
+          watchAnswer(
+            key,
+            (current) => _tfChips(current, (v) => ud.setAnswer(key, v)),
+          ),
         ]);
       case MondaiKind.listenChoice:
         final key = '${q.id}#0';
-        final current = ud.answer(key);
-        return Wrap(
-          spacing: Sp.x2,
-          runSpacing: Sp.x2,
-          children: [
-            for (final c in q.choicesJp)
-              ChoiceChip(
-                label: JpLabel(c),
-                selected: current == c.jp,
-                onSelected: (_) => ud.setAnswer(key, c.jp),
-              ),
-          ],
+        return watchAnswer(
+          key,
+          (current) => Wrap(
+            spacing: Sp.x2,
+            runSpacing: Sp.x2,
+            children: [
+              for (final c in q.choicesJp)
+                ChoiceChip(
+                  label: JpLabel(c),
+                  selected: current == c.jp,
+                  onSelected: (_) => ud.setAnswer(key, c.jp),
+                ),
+            ],
+          ),
         );
       case MondaiKind.fill:
       case MondaiKind.compose:
@@ -492,11 +466,14 @@ class _MondaiScreenState extends ConsumerState<MondaiScreen> {
             blankIndexOffset: lineOffset,
             blankBuilder: (c, idx) {
               final k = '${q.id}#$idx';
-              return KanaTextField(
-                key: ValueKey('md_blank_$k'),
-                width: w,
-                initial: ud.answer(k) ?? '',
-                onChanged: (v) => ud.setAnswer(k, v),
+              return watchAnswer(
+                k,
+                (current) => KanaTextField(
+                  key: ValueKey('md_blank_$k'),
+                  width: w,
+                  initial: current,
+                  onChanged: (v) => ud.setAnswer(k, v),
+                ),
               );
             },
           ));
@@ -515,17 +492,20 @@ class _MondaiScreenState extends ConsumerState<MondaiScreen> {
                 padding: const EdgeInsets.only(bottom: Sp.x1),
                 child: Text('(${g + 1})', style: AppText.caption),
               ),
-            Wrap(
-              spacing: Sp.x2,
-              runSpacing: Sp.x2,
-              children: [
-                for (final c in groups[g])
-                  ChoiceChip(
-                    label: JpLabel(c),
-                    selected: ud.answer('${q.id}#$g') == c.jp,
-                    onSelected: (_) => ud.setAnswer('${q.id}#$g', c.jp),
-                  ),
-              ],
+            watchAnswer(
+              '${q.id}#$g',
+              (current) => Wrap(
+                spacing: Sp.x2,
+                runSpacing: Sp.x2,
+                children: [
+                  for (final c in groups[g])
+                    ChoiceChip(
+                      label: JpLabel(c),
+                      selected: current == c.jp,
+                      onSelected: (_) => ud.setAnswer('${q.id}#$g', c.jp),
+                    ),
+                ],
+              ),
             ),
           ],
         ]);
@@ -562,9 +542,53 @@ class _MondaiScreenState extends ConsumerState<MondaiScreen> {
   }
 }
 
-MondaishuuMeta? _msForLesson(List<MondaishuuMeta> list, int lesson) {
-  for (final m in list) {
-    if (m.lessons.contains(lesson)) return m;
+class _MondaiQuestionRow extends ConsumerWidget {
+  const _MondaiQuestionRow({
+    required this.mondai,
+    required this.index,
+    required this.ud,
+    required this.inputBuilder,
+  });
+
+  final Mondai mondai;
+  final int index;
+  final UserDataNotifier ud;
+  final Widget Function(MondaiQuestion q) inputBuilder;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = context.palette;
+    final q = mondai.questions[index];
+    final seg = mondai.kind.isListening ? mondai.questionSegment(index) : null;
+    final isActive = seg != null &&
+        ref.watch(
+          audioControllerProvider.select(
+            (a) =>
+                a.playing &&
+                a.positionSec >= seg.t.start - 0.05 &&
+                a.positionSec < seg.t.end + 0.3,
+          ),
+        );
+
+    return Container(
+      color: isActive ? p.highlightBg : null,
+      padding: const EdgeInsets.symmetric(horizontal: Sp.x4, vertical: Sp.x3),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        if (seg != null) ...[
+          SegmentPlayButton(range: seg.t, tag: '${mondai.id}#q$index'),
+          const SizedBox(width: Sp.x2),
+        ],
+        if (q.no != null)
+          SizedBox(
+            width: 28,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text('${q.no})',
+                  style: AppText.bodyStrong.copyWith(color: p.inkMuted)),
+            ),
+          ),
+        Expanded(child: inputBuilder(q)),
+      ]),
+    );
   }
-  return null;
 }

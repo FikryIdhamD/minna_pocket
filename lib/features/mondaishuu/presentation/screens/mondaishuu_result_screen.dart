@@ -12,6 +12,7 @@ import '../../../../shared/utils/strings.dart';
 import '../../../../shared/widgets/app_icon.dart';
 import '../../../../shared/widgets/async_view.dart';
 import '../../../../shared/widgets/jp_text_view.dart';
+import '../../../../shared/widgets/surface_card.dart';
 
 class MondaishuuResultScreen extends ConsumerWidget {
   const MondaishuuResultScreen({super.key, required this.setId});
@@ -95,40 +96,28 @@ class MondaishuuResultScreen extends ConsumerWidget {
                         ]),
                       ),
                       const SizedBox(height: Sp.x6),
-                      Container(
-                        decoration: BoxDecoration(
-                          color: p.surface,
-                          borderRadius: Radii.lgAll,
-                          border: Border.all(color: p.border),
-                        ),
-                        clipBehavior: Clip.antiAlias,
-                        child: Column(children: [
-                          for (var i = 0; i < set.exercises.length; i++) ...[
-                            if (i > 0)
-                              Divider(height: 1, thickness: 1, color: p.border),
-                            Builder(builder: (_) {
-                              final ex = set.exercises[i];
-                              final t =
-                                  ex.items.where((it) => it.autoGraded).length;
-                              final s = msScores[ex.id];
-                              return Padding(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: Sp.x4, vertical: Sp.x3),
-                                child: Row(children: [
-                                  Expanded(
-                                      child: Text('Latihan ${ex.no}',
-                                          style: AppText.bodyStrong)),
-                                  Text(
-                                    'terakhir ${s?.last ?? 0}/$t · terbaik ${s?.best ?? 0}/$t',
-                                    style: AppText.bodySm
-                                        .copyWith(color: p.inkMuted),
-                                  ),
-                                ]),
-                              );
-                            }),
-                          ],
-                        ]),
-                      ),
+                      DividedCard(children: [
+                        for (final ex in set.exercises)
+                          Builder(builder: (_) {
+                            final t =
+                                ex.items.where((it) => it.autoGraded).length;
+                            final s = msScores[ex.id];
+                            return Padding(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: Sp.x4, vertical: Sp.x3),
+                              child: Row(children: [
+                                Expanded(
+                                    child: Text('Latihan ${ex.no}',
+                                        style: AppText.bodyStrong)),
+                                Text(
+                                  'terakhir ${s?.last ?? 0}/$t · terbaik ${s?.best ?? 0}/$t',
+                                  style: AppText.bodySm
+                                      .copyWith(color: p.inkMuted),
+                                ),
+                              ]),
+                            );
+                          }),
+                      ]),
                       const SizedBox(height: Sp.x6),
                       FilledButton(
                         onPressed: () {

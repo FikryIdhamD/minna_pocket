@@ -8,17 +8,11 @@ import '../../../../services/progress_service/domain/providers/user_data_provide
 import '../../../../shared/theme/app_colors.dart';
 import '../../../../shared/theme/app_spacing.dart';
 import '../../../../shared/theme/text_theme.dart';
+import '../../../../shared/utils/app_helpers.dart';
 import '../../../../shared/utils/strings.dart';
 
 class FlagsScreen extends ConsumerWidget {
   const FlagsScreen({super.key});
-
-  String _yyyymmdd() {
-    final n = DateTime.now();
-    return '${n.year.toString().padLeft(4, '0')}'
-        '${n.month.toString().padLeft(2, '0')}'
-        '${n.day.toString().padLeft(2, '0')}';
-  }
 
   String _fmtDate(DateTime d) => '${d.day.toString().padLeft(2, '0')}/'
       '${d.month.toString().padLeft(2, '0')}/'
@@ -96,7 +90,7 @@ class FlagsScreen extends ConsumerWidget {
                                 final saved =
                                     await FilePicker.platform.saveFile(
                                   fileName:
-                                      'minna_pocket_tandaan_${_yyyymmdd()}.json',
+                                      'minna_pocket_tandaan_${formatYyyymmdd(DateTime.now())}.json',
                                   bytes: utf8.encode(json),
                                 );
                                 if (saved != null && context.mounted) {

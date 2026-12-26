@@ -15,6 +15,7 @@ import '../../../../shared/utils/strings.dart';
 import '../../../../shared/widgets/app_icon.dart';
 import '../../../../shared/widgets/async_view.dart';
 import '../../../../shared/widgets/jp_text_view.dart';
+import '../../../../shared/widgets/surface_card.dart';
 
 class NumberPickerScreen extends ConsumerWidget {
   const NumberPickerScreen(
@@ -81,31 +82,17 @@ class NumberPickerScreen extends ConsumerWidget {
                         child: ListView(
                           padding: const EdgeInsets.all(Sp.screen),
                           children: [
-                            Container(
-                              decoration: BoxDecoration(
-                                color: p.surface,
-                                borderRadius: Radii.lgAll,
-                                border: Border.all(color: p.border),
-                              ),
-                              clipBehavior: Clip.antiAlias,
-                              child: Column(children: [
-                                for (var i = 0; i < list.length; i++) ...[
-                                  if (i > 0)
-                                    Divider(
-                                        height: 1,
-                                        thickness: 1,
-                                        color: p.border),
-                                  _BunpouRow(
-                                    point: list[i],
-                                    isDone: done.contains(
-                                        '${meta.id}.bunpou.${list[i].no}'),
-                                    onTap: () => context.push(sectionRoute(
-                                        lesson, section,
-                                        no: list[i].no)),
-                                  ),
-                                ],
-                              ]),
-                            ),
+                            DividedCard(children: [
+                              for (final point in list)
+                                _BunpouRow(
+                                  point: point,
+                                  isDone: done.contains(
+                                      '${meta.id}.bunpou.${point.no}'),
+                                  onTap: () => context.push(sectionRoute(
+                                      lesson, section,
+                                      no: point.no)),
+                                ),
+                            ]),
                           ],
                         ),
                       ),

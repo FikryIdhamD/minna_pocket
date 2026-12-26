@@ -11,6 +11,7 @@ import '../../../../shared/theme/text_theme.dart';
 import '../../../../shared/utils/srs.dart';
 import '../../../../shared/utils/strings.dart';
 import '../../../../shared/widgets/async_view.dart';
+import '../../../../shared/widgets/surface_card.dart';
 import '../../domain/providers/deck_providers.dart';
 import '../../domain/providers/review_queue.dart';
 
@@ -82,27 +83,17 @@ class HafalanHubScreen extends ConsumerWidget {
                       byLesson.putIfAbsent(e.firstLesson, () => []).add(e);
                     }
                     final lessons = byLesson.keys.toList()..sort();
-                    return Container(
-                      decoration: BoxDecoration(
-                        color: p.surface,
-                        borderRadius: Radii.lgAll,
-                        border: Border.all(color: p.border),
-                      ),
-                      child: Column(
-                        children: [
-                          for (var i = 0; i < lessons.length; i++) ...[
-                            if (i > 0)
-                              Divider(height: 1, thickness: 1, color: p.border),
-                            _kanjiRow(
-                              context,
-                              lessons[i],
-                              byLesson[lessons[i]]!,
-                              srs,
-                              p,
-                            ),
-                          ],
-                        ],
-                      ),
+                    return DividedCard(
+                      children: [
+                        for (final lesson in lessons)
+                          _kanjiRow(
+                            context,
+                            lesson,
+                            byLesson[lesson]!,
+                            srs,
+                            p,
+                          ),
+                      ],
                     );
                   },
                 ),
@@ -116,13 +107,8 @@ class HafalanHubScreen extends ConsumerWidget {
   }
 
   Widget _reviewCard(BuildContext context, int dueCount, AppPalette p) {
-    return Container(
+    return SurfaceCard(
       padding: const EdgeInsets.all(Sp.x4),
-      decoration: BoxDecoration(
-        color: p.surface,
-        borderRadius: Radii.lgAll,
-        border: Border.all(color: p.border),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -170,13 +156,8 @@ class HafalanHubScreen extends ConsumerWidget {
     required int total,
     required AppPalette p,
   }) {
-    return Container(
+    return SurfaceCard(
       padding: const EdgeInsets.all(Sp.x4),
-      decoration: BoxDecoration(
-        color: p.surface,
-        borderRadius: Radii.lgAll,
-        border: Border.all(color: p.border),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

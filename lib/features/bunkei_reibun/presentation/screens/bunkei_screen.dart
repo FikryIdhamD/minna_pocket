@@ -6,6 +6,7 @@ import '../../../../shared/domain/models/lesson.dart';
 import '../../../../shared/theme/app_colors.dart';
 import '../../../../shared/theme/app_spacing.dart';
 import '../../../../shared/theme/text_theme.dart';
+import '../../../../shared/utils/app_helpers.dart';
 import '../../../../shared/utils/strings.dart';
 import '../../../../shared/widgets/async_view.dart';
 import '../../../../shared/widgets/jp_actions.dart';
@@ -137,17 +138,4 @@ class _BunkeiItemRow extends StatelessWidget {
       ]),
     );
   }
-}
-
-String lessonBookContext(Lesson l, [String? extra]) {
-  final buf = StringBuffer();
-  for (final g in l.sections.bunpou) {
-    buf.writeln('${g.no}. ${g.titleRich.jp}');
-  }
-  for (final b in l.sections.bunkei) {
-    buf.writeln('${b.jp.jp} — ${b.tr}');
-  }
-  if (extra != null && extra.isNotEmpty) buf.writeln(extra);
-  final s = buf.toString();
-  return s.length <= 1500 ? s : s.substring(0, 1500);
 }

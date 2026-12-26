@@ -20,6 +20,8 @@ import '../../../../shared/widgets/content_blocks.dart';
 import '../../../../shared/widgets/jp_text_view.dart';
 import '../../../../shared/widgets/kana_text_field.dart';
 import '../../../../shared/widgets/mode_toggle.dart';
+import '../../../../shared/widgets/ms_blank_field.dart';
+import '../../../../shared/widgets/surface_card.dart';
 import '../../../ai_assist/data/datasource/ai_key_store.dart';
 import '../../../ai_assist/domain/providers/ai_session.dart';
 import '../../../ai_assist/domain/repositories/ai_prompts.dart';
@@ -279,13 +281,8 @@ class _MondaishuuExerciseScreenState
   }
 
   Widget _optionsCard(List<MsOption> options, AppPalette p) {
-    return Container(
+    return SurfaceCard(
       padding: const EdgeInsets.all(Sp.x3),
-      decoration: BoxDecoration(
-        color: p.surface,
-        borderRadius: Radii.lgAll,
-        border: Border.all(color: p.border),
-      ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         for (var i = 0; i < options.length; i++) ...[
           if (i > 0) const SizedBox(height: Sp.x1),
@@ -340,15 +337,7 @@ class _MondaishuuExerciseScreenState
                     : (b.answersJp.isNotEmpty
                         ? b.answersJp.first.jp
                         : (b.answer ?? ''));
-                return Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  decoration: BoxDecoration(
-                      color: p.highlightBg,
-                      borderRadius: BorderRadius.circular(6)),
-                  child: Text(ans,
-                      style: AppText.jp(1).copyWith(color: p.primaryStrong)),
-                );
+                return MsExampleBlankChip(text: ans);
               },
             );
           }(),
@@ -378,25 +367,12 @@ class _MondaishuuExerciseScreenState
             item.blanks[k].type == BlankType.sentence);
 
     var offset = 0;
-    return Container(
+    return SurfaceCard(
       key: ValueKey('ms_item_${item.id}'),
       padding: const EdgeInsets.all(Sp.x3),
-      decoration: BoxDecoration(
-        color: p.surface,
-        borderRadius: Radii.lgAll,
-        border: Border.all(color: p.border),
-      ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          Text('${item.no})', style: AppText.bodyStrong),
-          const Spacer(),
-          IconButton(
-            tooltip: S.showAnswer,
-            onPressed: () => setState(() => _revealed.add(item.id)),
-            icon: AppIcon(AppIcons.hint,
-                size: 20, color: isRevealed ? p.secondary : p.inkMuted),
-          ),
-        ]),
+        Text('${item.no})', style: AppText.bodyStrong),
+        const SizedBox(height: Sp.x2),
         if (item.image != null) ...[
           BookImage(item.image!),
           const SizedBox(height: Sp.x2),
@@ -426,10 +402,11 @@ class _MondaishuuExerciseScreenState
               }),
               child: const Text('↻ ${S.tryAgain}'),
             ),
-            TextButton(
-              onPressed: () => setState(() => _revealed.add(item.id)),
-              child: const Text('💡 ${S.showAnswer}'),
-            ),
+            if (!isRevealed)
+              TextButton(
+                onPressed: () => setState(() => _revealed.add(item.id)),
+                child: const Text('💡 ${S.showAnswer}'),
+              ),
             if (hasWrongSentence)
               TextButton(
                 onPressed: () => setState(() => _markedCorrect.add(item.id)),
@@ -461,6 +438,15 @@ class _MondaishuuExerciseScreenState
                 child: const Text('✨ Kenapa salah?'),
               ),
           ]),
+        ] else if (_checked && !item.autoGraded && !isRevealed) ...[
+          const SizedBox(height: Sp.x2),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              onPressed: () => setState(() => _revealed.add(item.id)),
+              child: const Text('💡 ${S.showAnswer}'),
+            ),
+          ),
         ],
         if (isRevealed) ...[
           const SizedBox(height: Sp.x2),
@@ -482,7 +468,11 @@ class _MondaishuuExerciseScreenState
             ? FieldState.correct
             : FieldState.wrong);
 
-    void onTextChanged(String v) {
+    void onChanged(String v) {
+      if (b.type == BlankType.choice || b.type == BlankType.option) {
+        setState(() => _input[key] = v);
+        return;
+      }
       final hadInput = _input.values.any((s) => s.trim().isNotEmpty);
       final hadResult = _result.containsKey(key);
       _input[key] = v;
@@ -491,91 +481,14 @@ class _MondaishuuExerciseScreenState
       if (hadInput != nowHasInput || hadResult) setState(() {});
     }
 
-    Widget kanaField(double width) {
-      final focusColor = switch (state) {
-        FieldState.correct => p.success,
-        FieldState.wrong => p.danger,
-        FieldState.normal => p.inkMuted,
-      };
-      return Theme(
-        data: Theme.of(context).copyWith(
-          inputDecorationTheme: Theme.of(context).inputDecorationTheme.copyWith(
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: Radii.smAll,
-                  borderSide: BorderSide(
-                    color: focusColor,
-                    width: state == FieldState.normal ? 1.5 : 1.8,
-                  ),
-                ),
-              ),
-        ),
-        child: KanaTextField(
-          key: ValueKey('ms_blank_$key'),
-          width: width,
-          initial: _input[key] ?? '',
-          state: state,
-          onChanged: onTextChanged,
-        ),
-      );
-    }
-
-    switch (b.type) {
-      case BlankType.text:
-        return kanaField(110);
-      case BlankType.sentence:
-      case BlankType.free:
-        return kanaField(200);
-      case BlankType.choice:
-        return Wrap(
-          key: ValueKey('ms_blank_$key'),
-          spacing: Sp.x2,
-          runSpacing: Sp.x1,
-          children: [
-            for (final c in b.choicesJp)
-              ChoiceChip(
-                label: JpLabel(c),
-                selected: _input[key] == c.jp,
-                onSelected: (_) => setState(() => _input[key] = c.jp),
-              ),
-          ],
-        );
-      case BlankType.option:
-        final val = _input[key] ?? '';
-        return ActionChip(
-          key: ValueKey('ms_blank_$key'),
-          label: Text(val.isEmpty ? '?' : val),
-          backgroundColor: state == FieldState.correct
-              ? p.successSubtle
-              : (state == FieldState.wrong ? p.dangerSubtle : null),
-          onPressed: () => _pickOption(context, ex.options, key, p),
-        );
-    }
-  }
-
-  Future<void> _pickOption(BuildContext context, List<MsOption> options,
-      String key, AppPalette p) async {
-    final picked = await showModalBottomSheet<String>(
-      context: context,
-      builder: (c) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            for (final opt in options)
-              ListTile(
-                enabled: !opt.usedByExample,
-                leading: Text('${opt.key}.', style: AppText.bodyStrong),
-                title:
-                    JpTextView(opt.jp, size: JpSize.small, interactive: false),
-                onTap:
-                    opt.usedByExample ? null : () => Navigator.pop(c, opt.key),
-              ),
-          ],
-        ),
-      ),
+    return MsBlankField(
+      key: ValueKey('ms_blank_$key'),
+      blank: b,
+      value: _input[key] ?? '',
+      state: state,
+      options: ex.options,
+      onChanged: onChanged,
     );
-    if (picked != null) {
-      setState(() => _input[key] = picked);
-    }
   }
 
   Widget _revealedAnswer(MsItem item, AppPalette p) {

@@ -7,15 +7,16 @@ import '../../../../services/content_service/domain/providers/content_providers.
 import '../../../../services/progress_service/domain/providers/progress_selectors.dart';
 import '../../../../services/progress_service/domain/providers/user_data_provider.dart';
 import '../../../../shared/domain/models/manifest.dart';
-import '../../../../shared/domain/models/mondaishuu.dart';
 import '../../../../shared/theme/app_colors.dart';
 import '../../../../shared/theme/app_spacing.dart';
 import '../../../../shared/theme/text_theme.dart';
+import '../../../../shared/utils/app_helpers.dart';
 import '../../../../shared/utils/strings.dart';
 import '../../../../shared/widgets/app_icon.dart';
 import '../../../../shared/widgets/async_view.dart';
 import '../../../../shared/widgets/audio_widgets.dart';
 import '../../../../shared/widgets/jp_text_view.dart';
+import '../../../../shared/widgets/surface_card.dart';
 
 class LessonScreen extends ConsumerWidget {
   const LessonScreen({super.key, required this.lesson});
@@ -57,7 +58,7 @@ class LessonScreen extends ConsumerWidget {
             data: (manifest) {
               final meta = manifest.lesson(lesson);
               if (meta == null) return const ErrorView(message: S.loadError);
-              final msSet = _mondaishuuForLesson(manifest.mondaishuu, lesson);
+              final msSet = mondaishuuForLesson(manifest.mondaishuu, lesson);
               final sectionsDone = lp?.sectionsDone ?? 0;
               final sectionsTotal = lp?.sectionsTotal ?? meta.sections.length;
 
@@ -134,33 +135,15 @@ class LessonScreen extends ConsumerWidget {
                           Padding(
                             padding: const EdgeInsets.symmetric(
                                 horizontal: Sp.screen),
-                            child: Container(
-                              decoration: BoxDecoration(
-                                color: p.surface,
-                                borderRadius: Radii.lgAll,
-                                border: Border.all(color: p.border),
-                              ),
-                              clipBehavior: Clip.antiAlias,
-                              child: Column(children: [
-                                for (var i = 0;
-                                    i <
-                                        _sectionsInGroup(meta, group.value)
-                                            .length;
-                                    i++) ...[
-                                  if (i > 0)
-                                    Divider(
-                                        height: 1,
-                                        thickness: 1,
-                                        color: p.border),
-                                  _SectionRow(
-                                    lessonMeta: meta,
-                                    section:
-                                        _sectionsInGroup(meta, group.value)[i],
-                                    done: done,
-                                  ),
-                                ],
-                              ]),
-                            ),
+                            child: DividedCard(children: [
+                              for (final sec
+                                  in _sectionsInGroup(meta, group.value))
+                                _SectionRow(
+                                  lessonMeta: meta,
+                                  section: sec,
+                                  done: done,
+                                ),
+                            ]),
                           ),
                         ],
                       ],
@@ -334,13 +317,6 @@ String? _audioBadgeText(SectionMeta s) {
   }
   if (s.key == 'mondai' && s.audioNumbers.isNotEmpty) {
     return '${s.audioNumbers.length}';
-  }
-  return null;
-}
-
-MondaishuuMeta? _mondaishuuForLesson(List<MondaishuuMeta> list, int lesson) {
-  for (final m in list) {
-    if (m.lessons.contains(lesson)) return m;
   }
   return null;
 }

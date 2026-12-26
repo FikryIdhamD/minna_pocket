@@ -53,19 +53,29 @@ class JpTextView extends ConsumerStatefulWidget {
 
 class _JpTextViewState extends ConsumerState<JpTextView> {
   final Set<int> _on = {};
-  final List<TapGestureRecognizer> _recognizers = [];
+  final Map<int, TapGestureRecognizer> _recognizers = {};
 
   @override
   void didUpdateWidget(covariant JpTextView old) {
     super.didUpdateWidget(old);
-    if (!identical(old.text, widget.text)) _on.clear();
+    if (!identical(old.text, widget.text)) {
+      _on.clear();
+      _clearRecognizers();
+    } else if (old.interactive != widget.interactive && !widget.interactive) {
+      _clearRecognizers();
+    }
+  }
+
+  void _clearRecognizers() {
+    for (final r in _recognizers.values) {
+      r.dispose();
+    }
+    _recognizers.clear();
   }
 
   @override
   void dispose() {
-    for (final r in _recognizers) {
-      r.dispose();
-    }
+    _clearRecognizers();
     super.dispose();
   }
 
@@ -74,9 +84,10 @@ class _JpTextViewState extends ConsumerState<JpTextView> {
 
   TapGestureRecognizer? _tap(int i) {
     if (!widget.interactive) return null;
-    final r = TapGestureRecognizer()..onTap = () => _toggle(i);
-    _recognizers.add(r);
-    return r;
+    return _recognizers.putIfAbsent(
+      i,
+      () => TapGestureRecognizer()..onTap = () => _toggle(i),
+    );
   }
 
   TextStyle _baseStyle(double scale) => switch (widget.size) {
@@ -87,17 +98,15 @@ class _JpTextViewState extends ConsumerState<JpTextView> {
 
   @override
   Widget build(BuildContext context) {
-    for (final r in _recognizers) {
-      r.dispose();
-    }
-    _recognizers.clear();
-    final settings = ref.watch(settingsProvider);
-    final mode = widget.mode ?? settings.displayMode;
-    final scale = settings.textScale;
+    final (mode, scale) = ref.watch(
+      settingsProvider
+          .select((s) => (widget.mode ?? s.displayMode, s.textScale)),
+    );
     final p = context.palette;
     final color = widget.color ?? p.ink;
-    if (mode == DisplayMode.romaji)
+    if (mode == DisplayMode.romaji) {
       return _buildRomaji(context, scale, color, p);
+    }
     return _buildKana(context, scale, color, p);
   }
 

@@ -4,21 +4,23 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../routes/app_route.dart';
 import '../../../../services/content_service/domain/providers/content_providers.dart';
+import '../../../../services/progress_service/domain/providers/user_data_provider.dart';
 import '../../../../shared/domain/models/jp_text.dart';
 import '../../../../shared/domain/models/lesson.dart';
-import '../../../../shared/domain/models/mondaishuu.dart';
 import '../../../../shared/theme/app_colors.dart';
 import '../../../../shared/theme/app_spacing.dart';
 import '../../../../shared/theme/text_theme.dart';
+import '../../../../shared/utils/app_helpers.dart';
 import '../../../../shared/utils/strings.dart';
 import '../../../../shared/widgets/async_view.dart';
 import '../../../../shared/widgets/book_image.dart';
 import '../../../../shared/widgets/jp_actions.dart';
 import '../../../../shared/widgets/jp_text_view.dart';
+import '../../../../shared/widgets/kana_text_field.dart';
 import '../../../../shared/widgets/section_scaffold.dart';
+import '../../../../shared/widgets/surface_card.dart';
 import '../../../ai_assist/domain/providers/ai_session.dart';
 import '../../../ai_assist/domain/repositories/ai_prompts.dart';
-import '../../../bunkei_reibun/presentation/screens/bunkei_screen.dart';
 
 class RenshuuBScreen extends ConsumerWidget {
   const RenshuuBScreen({super.key, required this.lesson, required this.no});
@@ -30,6 +32,7 @@ class RenshuuBScreen extends ConsumerWidget {
     final p = context.palette;
     final lessonAsync = ref.watch(lessonProvider(lesson));
     final manifest = ref.watch(manifestProvider).valueOrNull;
+    final ud = ref.read(userDataProvider.notifier);
 
     return lessonAsync.when(
       loading: () => Scaffold(appBar: AppBar(), body: const SkeletonList()),
@@ -50,10 +53,11 @@ class RenshuuBScreen extends ConsumerWidget {
         final figure = rb.figureOf(item);
         final nums = manifest?.lesson(lesson)?.section('renshuu_b')?.numbers ??
             [for (final x in rb.items) x.no];
-        final idx = nums.indexOf(no);
-        final prevNo = idx > 0 ? nums[idx - 1] : null;
-        final nextNo = idx >= 0 && idx + 1 < nums.length ? nums[idx + 1] : null;
-        final msSet = _msForLesson(manifest?.mondaishuu ?? const [], lesson);
+        final nav = neighborNumbers(nums, no);
+        final prevNo = nav.prev;
+        final nextNo = nav.next;
+        final msSet =
+            mondaishuuForLesson(manifest?.mondaishuu ?? const [], lesson);
 
         final exText = item.examples
             .map((e) =>
@@ -82,17 +86,7 @@ class RenshuuBScreen extends ConsumerWidget {
           ),
           body: (ctx, _) => [
             if (figure != null) ...[
-              GestureDetector(
-                onTap: () => showDialog<void>(
-                  context: context,
-                  builder: (_) => Dialog(
-                    insetPadding: const EdgeInsets.all(Sp.x3),
-                    child: InteractiveViewer(
-                        maxScale: 3, child: BookImage(figure.image)),
-                  ),
-                ),
-                child: BookImage(figure.image),
-              ),
+              BookImage(figure.image),
               const SizedBox(height: Sp.x4),
             ],
             if (item.examples.isNotEmpty) ...[
@@ -123,23 +117,12 @@ class RenshuuBScreen extends ConsumerWidget {
               ),
               const SizedBox(height: Sp.x4),
             ],
-            Container(
-              decoration: BoxDecoration(
-                color: p.surface,
-                borderRadius: Radii.lgAll,
-                border: Border.all(color: p.border),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: Column(children: [
-                for (var i = 0; i < item.questions.length; i++) ...[
-                  if (i > 0) Divider(height: 1, thickness: 1, color: p.border),
-                  _questionRow(context, item.questions[i], ctxText, p),
-                ],
-              ]),
-            ),
+            DividedCard(children: [
+              for (final q in item.questions)
+                _questionRow(context, q, ctxText, ud, p),
+            ]),
             const SizedBox(height: Sp.x4),
-            Text(S.noKeyMondai,
-                style: AppText.caption.copyWith(color: p.inkMuted)),
+            const NoKeyInfoBox(),
             if (msSet != null) ...[
               const SizedBox(height: Sp.x3),
               OutlinedButton(
@@ -147,6 +130,13 @@ class RenshuuBScreen extends ConsumerWidget {
                 child: const Text(S.goMondaishuu),
               ),
             ],
+            const SizedBox(height: Sp.x2),
+            Center(
+              child: TextButton(
+                onPressed: () => ud.clearAnswers('${item.id}.'),
+                child: const Text(S.clearAnswers),
+              ),
+            ),
           ],
         );
       },
@@ -172,9 +162,10 @@ class RenshuuBScreen extends ConsumerWidget {
         ],
       );
 
-  Widget _questionRow(
-      BuildContext context, BQuestion q, String ctxText, AppPalette p) {
+  Widget _questionRow(BuildContext context, BQuestion q, String ctxText,
+      UserDataNotifier ud, AppPalette p) {
     final target = q.promptJp?.jp ?? 'Nomor ${q.no} (lihat gambar)';
+    final answerKey = '${q.id}#0';
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onLongPress: () => showJpActions(
@@ -205,32 +196,53 @@ class RenshuuBScreen extends ConsumerWidget {
             ),
           ),
           Expanded(
-            child:
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              if (q.image != null) ...[
-                BookImage(q.image!),
-                if (q.promptJp != null) const SizedBox(height: Sp.x2),
-              ],
-              if (q.promptJp != null)
-                JpTextView(q.promptJp!)
-              else
-                Text('(lihat gambar)',
-                    style: AppText.bodySm.copyWith(color: p.inkMuted)),
-            ]),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(left: Sp.x2, top: 6),
-            child: Text('→', style: AppText.body.copyWith(color: p.inkMuted)),
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Expanded(
+                      child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (q.image != null) ...[
+                              BookImage(q.image!),
+                              if (q.promptJp != null)
+                                const SizedBox(height: Sp.x2),
+                            ],
+                            if (q.promptJp != null)
+                              JpTextView(q.promptJp!)
+                            else
+                              Text('(lihat gambar)',
+                                  style: AppText.bodySm
+                                      .copyWith(color: p.inkMuted)),
+                          ]),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(left: Sp.x2, top: 6),
+                      child: Text('→',
+                          style: AppText.body.copyWith(color: p.inkMuted)),
+                    ),
+                  ]),
+                  const SizedBox(height: Sp.x2),
+                  Consumer(
+                    builder: (_, ref, __) {
+                      final val = ref.watch(
+                        userDataProvider
+                            .select((u) => u.answers[answerKey] ?? ''),
+                      );
+                      return KanaTextField(
+                        key: ValueKey('rb_$answerKey'),
+                        initial: val,
+                        onChanged: (v) => ud.setAnswer(answerKey, v),
+                        hint: S.typeAnswer,
+                        multiline: true,
+                      );
+                    },
+                  ),
+                ]),
           ),
         ]),
       ),
     );
   }
-}
-
-MondaishuuMeta? _msForLesson(List<MondaishuuMeta> list, int lesson) {
-  for (final m in list) {
-    if (m.lessons.contains(lesson)) return m;
-  }
-  return null;
 }

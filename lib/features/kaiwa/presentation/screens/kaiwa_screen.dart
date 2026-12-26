@@ -8,6 +8,7 @@ import '../../../../shared/domain/providers/settings_provider.dart';
 import '../../../../shared/theme/app_colors.dart';
 import '../../../../shared/theme/app_spacing.dart';
 import '../../../../shared/theme/text_theme.dart';
+import '../../../../shared/utils/app_helpers.dart';
 import '../../../../shared/utils/strings.dart';
 import '../../../../shared/widgets/app_icon.dart';
 import '../../../../shared/widgets/async_view.dart';
@@ -18,7 +19,6 @@ import '../../../../shared/widgets/jp_text_view.dart';
 import '../../../../shared/widgets/section_scaffold.dart';
 import '../../../ai_assist/domain/providers/ai_session.dart';
 import '../../../ai_assist/domain/repositories/ai_prompts.dart';
-import '../../../bunkei_reibun/presentation/screens/bunkei_screen.dart';
 
 class KaiwaScreen extends ConsumerStatefulWidget {
   const KaiwaScreen({super.key, required this.lesson});
@@ -44,13 +44,44 @@ class _KaiwaScreenState extends ConsumerState<KaiwaScreen> {
     super.dispose();
   }
 
+  void _syncAutoScroll(Kaiwa kaiwa, AudioState audio, bool autoScroll) {
+    if (!autoScroll) return;
+    var activeIdx = -1;
+    for (var i = 0; i < kaiwa.lines.length; i++) {
+      final t = kaiwa.lines[i].t;
+      if (t != null &&
+          ((audio.playing && t.contains(audio.positionSec)) ||
+              (audio.loop && audio.range == t))) {
+        activeIdx = i;
+        break;
+      }
+    }
+    if (activeIdx != -1 && activeIdx != _lastActiveIdx) {
+      _lastActiveIdx = activeIdx;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final ctx = _lineKeys[activeIdx].currentContext;
+        if (ctx != null) {
+          Scrollable.ensureVisible(ctx,
+              alignment: 0.35, duration: const Duration(milliseconds: 250));
+        }
+      });
+    } else if (activeIdx == -1) {
+      _lastActiveIdx = -1;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
     final lessonAsync = ref.watch(lessonProvider(widget.lesson));
-    final audio = ref.watch(audioControllerProvider);
-    final autoScroll =
-        ref.watch(settingsProvider.select((s) => s.kaiwaAutoScroll));
+
+    ref.listen<AudioState>(audioControllerProvider, (_, audio) {
+      final kaiwa =
+          ref.read(lessonProvider(widget.lesson)).valueOrNull?.sections.kaiwa;
+      if (kaiwa == null) return;
+      final autoScroll = ref.read(settingsProvider).kaiwaAutoScroll;
+      _syncAutoScroll(kaiwa, audio, autoScroll);
+    });
 
     return lessonAsync.when(
       loading: () => Scaffold(appBar: AppBar(), body: const SkeletonList()),
@@ -62,9 +93,10 @@ class _KaiwaScreenState extends ConsumerState<KaiwaScreen> {
       ),
       data: (l) {
         final kaiwa = l.sections.kaiwa;
-        if (kaiwa == null)
+        if (kaiwa == null) {
           return Scaffold(
               appBar: AppBar(), body: const ErrorView(message: S.loadError));
+        }
 
         if (!_openedAudio) {
           _openedAudio = true;
@@ -73,29 +105,6 @@ class _KaiwaScreenState extends ConsumerState<KaiwaScreen> {
 
         while (_lineKeys.length < kaiwa.lines.length) {
           _lineKeys.add(GlobalKey());
-        }
-
-        var activeIdx = -1;
-        for (var i = 0; i < kaiwa.lines.length; i++) {
-          final t = kaiwa.lines[i].t;
-          if (t != null &&
-              ((audio.playing && t.contains(audio.positionSec)) ||
-                  (audio.loop && audio.range == t))) {
-            activeIdx = i;
-            break;
-          }
-        }
-        if (autoScroll && activeIdx != -1 && activeIdx != _lastActiveIdx) {
-          _lastActiveIdx = activeIdx;
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            final ctx = _lineKeys[activeIdx].currentContext;
-            if (ctx != null) {
-              Scrollable.ensureVisible(ctx,
-                  alignment: 0.35, duration: const Duration(milliseconds: 250));
-            }
-          });
-        } else if (activeIdx == -1) {
-          _lastActiveIdx = -1;
         }
 
         final ctxText = lessonBookContext(l);
@@ -133,16 +142,17 @@ class _KaiwaScreenState extends ConsumerState<KaiwaScreen> {
                   child: Divider(
                       height: 1, thickness: 1, color: p.border, indent: 56),
                 ),
-              _buildLine(
-                context,
-                kaiwa: kaiwa,
+              _KaiwaLine(
+                key: _lineKeys[i],
+                lesson: widget.lesson,
+                kaiwaId: kaiwa.id,
                 line: kaiwa.lines[i],
                 index: i,
-                isActive: i == activeIdx,
                 showTrAll: showTr,
-                audio: audio,
+                isOpen: _openTr.contains(kaiwa.lines[i].id ?? '${kaiwa.id}#$i'),
                 ctxText: ctxText,
-                p: p,
+                audioCtl: _audio,
+                onOpenTr: (k) => setState(() => _openTr.add(k)),
               ),
             ],
           ],
@@ -150,27 +160,52 @@ class _KaiwaScreenState extends ConsumerState<KaiwaScreen> {
       },
     );
   }
+}
 
-  Widget _buildLine(
-    BuildContext context, {
-    required Kaiwa kaiwa,
-    required DialogLine line,
-    required int index,
-    required bool isActive,
-    required bool showTrAll,
-    required AudioState audio,
-    required String ctxText,
-    required AppPalette p,
-  }) {
-    final key = line.id ?? '${kaiwa.id}#$index';
-    final trVisible = (showTrAll || _openTr.contains(key)) && line.tr != null;
+class _KaiwaLine extends ConsumerWidget {
+  const _KaiwaLine({
+    super.key,
+    required this.lesson,
+    required this.kaiwaId,
+    required this.line,
+    required this.index,
+    required this.showTrAll,
+    required this.isOpen,
+    required this.ctxText,
+    required this.audioCtl,
+    required this.onOpenTr,
+  });
+
+  final int lesson;
+  final String kaiwaId;
+  final DialogLine line;
+  final int index;
+  final bool showTrAll;
+  final bool isOpen;
+  final String ctxText;
+  final AudioController audioCtl;
+  final ValueChanged<String> onOpenTr;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = context.palette;
+    final key = line.id ?? '$kaiwaId#$index';
+    final trVisible = (showTrAll || isOpen) && line.tr != null;
+    final isActive = ref.watch(
+      audioControllerProvider.select(
+        (a) =>
+            line.t != null &&
+            ((a.playing && line.t!.contains(a.positionSec)) ||
+                (a.loop && a.range == line.t)),
+      ),
+    );
+
     return GestureDetector(
-      key: _lineKeys[index],
       behavior: HitTestBehavior.opaque,
       onTap: () {
-        if (audio.loop) _audio.stopLoop();
-        if (line.t != null) _audio.playFrom(line.t!);
-        setState(() => _openTr.add(key));
+        if (ref.read(audioControllerProvider).loop) audioCtl.stopLoop();
+        if (line.t != null) audioCtl.playFrom(line.t!);
+        onOpenTr(key);
       },
       onLongPress: () => showJpActions(
         context,
@@ -180,7 +215,7 @@ class _KaiwaScreenState extends ConsumerState<KaiwaScreen> {
         label: line.jp.jp,
         ai: AiRequest(
           action: AiAction.explainSentence,
-          lesson: widget.lesson,
+          lesson: lesson,
           refId: key,
           target: line.jp.jp,
           bookContext: ctxText,
@@ -191,7 +226,7 @@ class _KaiwaScreenState extends ConsumerState<KaiwaScreen> {
               icon: AppIcons.repeatOne,
               label: 'Ulangi baris ini terus',
               onTap: () {
-                _audio.loopRange(line.t!);
+                audioCtl.loopRange(line.t!);
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
                       content:

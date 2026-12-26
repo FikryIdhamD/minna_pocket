@@ -6,14 +6,15 @@ import '../../../../shared/domain/models/lesson.dart';
 import '../../../../shared/theme/app_colors.dart';
 import '../../../../shared/theme/app_spacing.dart';
 import '../../../../shared/theme/text_theme.dart';
+import '../../../../shared/utils/app_helpers.dart';
 import '../../../../shared/utils/strings.dart';
 import '../../../../shared/widgets/async_view.dart';
 import '../../../../shared/widgets/jp_actions.dart';
 import '../../../../shared/widgets/jp_text_view.dart';
 import '../../../../shared/widgets/section_scaffold.dart';
+import '../../../../shared/widgets/surface_card.dart';
 import '../../../ai_assist/domain/providers/ai_session.dart';
 import '../../../ai_assist/domain/repositories/ai_prompts.dart';
-import 'bunkei_screen.dart';
 
 class ReibunScreen extends ConsumerStatefulWidget {
   const ReibunScreen({super.key, required this.lesson});
@@ -102,13 +103,8 @@ class _ReibunCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return SurfaceCard(
       padding: const EdgeInsets.all(Sp.x4),
-      decoration: BoxDecoration(
-        color: p.surface,
-        borderRadius: Radii.lgAll,
-        border: Border.all(color: p.border),
-      ),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Container(
           width: 28,

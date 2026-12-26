@@ -16,6 +16,7 @@ import '../../../../shared/widgets/app_icon.dart';
 import '../../../../shared/widgets/async_view.dart';
 import '../../../../shared/widgets/jp_text_view.dart';
 import '../../../../shared/widgets/progress_ring.dart';
+import '../../../../shared/widgets/surface_card.dart';
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
@@ -24,12 +25,19 @@ class HomeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.palette;
     final manifestAsync = ref.watch(manifestProvider);
-    final ud = ref.watch(userDataProvider);
     final overall = ref.watch(overallProgressProvider);
-    final dueCount = ud.srs.values.where(isDue).length;
-    final showBackup = ud.done.isNotEmpty &&
-        (ud.lastBackupAt == null ||
-            DateTime.now().difference(ud.lastBackupAt!).inDays > 30);
+    final lastOpened = ref.watch(userDataProvider.select((u) => u.lastOpened));
+    final dueCount = ref.watch(
+      userDataProvider.select((u) => u.srs.values.where(isDue).length),
+    );
+    final showBackup = ref.watch(
+      userDataProvider.select(
+        (u) =>
+            u.done.isNotEmpty &&
+            (u.lastBackupAt == null ||
+                DateTime.now().difference(u.lastBackupAt!).inDays > 30),
+      ),
+    );
 
     return Scaffold(
       body: SafeArea(
@@ -68,7 +76,7 @@ class HomeScreen extends ConsumerWidget {
                     ),
                     const SizedBox(height: Sp.x3),
                     _ContinueCard(
-                        lastOpened: ud.lastOpened, lesson1: manifest.lesson(1)),
+                        lastOpened: lastOpened, lesson1: manifest.lesson(1)),
                     if (dueCount > 0) ...[
                       const SizedBox(height: Sp.x3),
                       Material(
@@ -124,7 +132,7 @@ class HomeScreen extends ConsumerWidget {
                       ),
                     ],
                     const SizedBox(height: Sp.x3),
-                    _CardBox(
+                    SurfaceCard(
                       child: InkWell(
                         borderRadius: Radii.lgAll,
                         onTap: () => context.push('/intro'),
@@ -155,16 +163,10 @@ class HomeScreen extends ConsumerWidget {
                       ),
                     ]),
                     const SizedBox(height: Sp.x3),
-                    _CardBox(
-                      child: Column(children: [
-                        for (var i = 0; i < manifest.sequence.length; i++) ...[
-                          if (i > 0)
-                            Divider(height: 1, thickness: 1, color: p.border),
-                          _SequenceRow(
-                              item: manifest.sequence[i], manifest: manifest),
-                        ],
-                      ]),
-                    ),
+                    DividedCard(children: [
+                      for (final item in manifest.sequence)
+                        _SequenceRow(item: item, manifest: manifest),
+                    ]),
                     const SizedBox(height: Sp.x8),
                   ],
                 ),
@@ -187,75 +189,69 @@ class _ContinueCard extends StatelessWidget {
     final p = context.palette;
     final last = lastOpened;
     if (last == null) {
-      return _CardBox(
-        child: Padding(
-          padding: const EdgeInsets.all(Sp.x4),
-          child:
-              Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('MULAI BELAJAR',
-                style: AppText.overline.copyWith(color: p.inkMuted)),
-            const SizedBox(height: Sp.x1),
-            if (lesson1 != null)
-              Row(children: [
-                Text('Bab 1 · ', style: AppText.headline),
-                Expanded(
-                    child: JpLabel(lesson1!.titleJp, style: AppText.headline)),
-              ])
-            else
-              Text('Bab 1', style: AppText.headline),
-            const SizedBox(height: Sp.x4),
-            FilledButton(
-              onPressed: () => context.push('/lesson/1'),
-              child: const Text('Mulai Bab 1'),
-            ),
-          ]),
-        ),
-      );
-    }
-
-    return _CardBox(
-      child: Padding(
+      return SurfaceCard(
         padding: const EdgeInsets.all(Sp.x4),
         child:
             Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [
-            Container(
-              width: 64,
-              height: 64,
-              decoration: BoxDecoration(
-                  color: p.primarySubtle, borderRadius: Radii.mdAll),
-              alignment: Alignment.center,
-              child: Text(
-                _tileForRoute(last.route),
-                style: AppText.brushHero
-                    .copyWith(fontSize: 28, color: p.primaryStrong),
-              ),
-            ),
-            const SizedBox(width: Sp.x4),
-            Expanded(
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('LANJUTKAN',
-                        style: AppText.overline.copyWith(color: p.inkMuted)),
-                    const SizedBox(height: Sp.x1),
-                    Text(last.label,
-                        style: AppText.headline,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis),
-                    const SizedBox(height: 2),
-                    Text(_relativeTime(last.at),
-                        style: AppText.caption.copyWith(color: p.inkMuted)),
-                  ]),
-            ),
-          ]),
+          Text('MULAI BELAJAR',
+              style: AppText.overline.copyWith(color: p.inkMuted)),
+          const SizedBox(height: Sp.x1),
+          if (lesson1 != null)
+            Row(children: [
+              Text('Bab 1 · ', style: AppText.headline),
+              Expanded(
+                  child: JpLabel(lesson1!.titleJp, style: AppText.headline)),
+            ])
+          else
+            Text('Bab 1', style: AppText.headline),
           const SizedBox(height: Sp.x4),
           FilledButton(
-            onPressed: () => context.push(last.route),
-            child: const Text(S.continueLabel),
+            onPressed: () => context.push('/lesson/1'),
+            child: const Text('Mulai Bab 1'),
           ),
         ]),
-      ),
+      );
+    }
+
+    return SurfaceCard(
+      padding: const EdgeInsets.all(Sp.x4),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Container(
+            width: 64,
+            height: 64,
+            decoration: BoxDecoration(
+                color: p.primarySubtle, borderRadius: Radii.mdAll),
+            alignment: Alignment.center,
+            child: Text(
+              _tileForRoute(last.route),
+              style: AppText.brushHero
+                  .copyWith(fontSize: 28, color: p.primaryStrong),
+            ),
+          ),
+          const SizedBox(width: Sp.x4),
+          Expanded(
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('LANJUTKAN',
+                  style: AppText.overline.copyWith(color: p.inkMuted)),
+              const SizedBox(height: Sp.x1),
+              Text(last.label,
+                  style: AppText.headline,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis),
+              const SizedBox(height: 2),
+              Text(_relativeTime(last.at),
+                  style: AppText.caption.copyWith(color: p.inkMuted)),
+            ]),
+          ),
+        ]),
+        const SizedBox(height: Sp.x4),
+        FilledButton(
+          onPressed: () => context.push(last.route),
+          child: const Text(S.continueLabel),
+        ),
+      ]),
     );
   }
 }
@@ -345,24 +341,6 @@ class _SequenceRow extends ConsumerWidget {
   }
 }
 
-class _CardBox extends StatelessWidget {
-  const _CardBox({required this.child});
-  final Widget child;
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    return Container(
-      decoration: BoxDecoration(
-        color: p.surface,
-        borderRadius: Radii.lgAll,
-        border: Border.all(color: p.border),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: child,
-    );
-  }
-}
-
 class _KanaExpandableCard extends StatefulWidget {
   const _KanaExpandableCard();
 
@@ -376,7 +354,7 @@ class _KanaExpandableCardState extends State<_KanaExpandableCard> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    return _CardBox(
+    return SurfaceCard(
       child: Column(
         children: [
           InkWell(

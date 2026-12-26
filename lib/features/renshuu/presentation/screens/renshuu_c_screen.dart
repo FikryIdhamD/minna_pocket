@@ -6,11 +6,13 @@ import '../../../../services/content_service/domain/providers/content_providers.
 import '../../../../shared/theme/app_colors.dart';
 import '../../../../shared/theme/app_spacing.dart';
 import '../../../../shared/theme/text_theme.dart';
+import '../../../../shared/utils/app_helpers.dart';
 import '../../../../shared/utils/strings.dart';
 import '../../../../shared/widgets/async_view.dart';
 import '../../../../shared/widgets/book_image.dart';
 import '../../../../shared/widgets/jp_text_view.dart';
 import '../../../../shared/widgets/section_scaffold.dart';
+import '../../../../shared/widgets/surface_card.dart';
 
 class RenshuuCScreen extends ConsumerStatefulWidget {
   const RenshuuCScreen({super.key, required this.lesson, required this.no});
@@ -49,9 +51,9 @@ class _RenshuuCScreenState extends ConsumerState<RenshuuCScreen> {
         final nums =
             manifest?.lesson(widget.lesson)?.section('renshuu_c')?.numbers ??
                 [for (final x in l.sections.renshuuC) x.no];
-        final idx = nums.indexOf(widget.no);
-        final prevNo = idx > 0 ? nums[idx - 1] : null;
-        final nextNo = idx >= 0 && idx + 1 < nums.length ? nums[idx + 1] : null;
+        final nav = neighborNumbers(nums, widget.no);
+        final prevNo = nav.prev;
+        final nextNo = nav.next;
 
         final sub = _selected > 0 && _selected <= item.substitutions.length
             ? item.substitutions[_selected - 1]
@@ -106,13 +108,8 @@ class _RenshuuCScreenState extends ConsumerState<RenshuuCScreen> {
               ),
               const SizedBox(height: Sp.x4),
             ],
-            Container(
+            SurfaceCard(
               padding: const EdgeInsets.all(Sp.x4),
-              decoration: BoxDecoration(
-                color: p.surface,
-                borderRadius: Radii.lgAll,
-                border: Border.all(color: p.border),
-              ),
               child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [

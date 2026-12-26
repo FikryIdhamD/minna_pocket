@@ -13,6 +13,8 @@ import '../../../../shared/widgets/async_view.dart';
 import '../../../../shared/widgets/book_image.dart';
 import '../../../../shared/widgets/jp_text_view.dart';
 import '../../../../shared/widgets/kana_text_field.dart';
+import '../../../../shared/widgets/ms_blank_field.dart';
+import '../../../../shared/widgets/surface_card.dart';
 import '../../domain/providers/mix_providers.dart';
 
 class MixSessionScreen extends ConsumerStatefulWidget {
@@ -215,13 +217,8 @@ class _MixSessionScreenState extends ConsumerState<MixSessionScreen> {
                   _msExample(q.exercise, q.exercise.example!, p),
                   const SizedBox(height: Sp.x3),
                 ],
-                Container(
+                SurfaceCard(
                   padding: const EdgeInsets.all(Sp.x3),
-                  decoration: BoxDecoration(
-                    color: p.surface,
-                    borderRadius: Radii.lgAll,
-                    border: Border.all(color: p.border),
-                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -303,16 +300,7 @@ class _MixSessionScreenState extends ConsumerState<MixSessionScreen> {
                       : (b.answersJp.isNotEmpty
                           ? b.answersJp.first.jp
                           : (b.answer ?? ''));
-                  return Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: p.highlightBg,
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(ans,
-                        style: AppText.jp(1).copyWith(color: p.primaryStrong)),
-                  );
+                  return MsExampleBlankChip(text: ans);
                 },
               );
             }(),
@@ -330,103 +318,26 @@ class _MixSessionScreenState extends ConsumerState<MixSessionScreen> {
         ? FieldState.normal
         : (res == BlankResult.correct ? FieldState.correct : FieldState.wrong);
 
-    void onTextChanged(String v) {
+    void onChanged(String v) {
+      if (b.type == BlankType.choice || b.type == BlankType.option) {
+        setState(() => _msInput[idx] = v);
+        return;
+      }
       final hadInput = _msInput.values.any((s) => s.trim().isNotEmpty);
       _msInput[idx] = v;
       final nowHasInput = _msInput.values.any((s) => s.trim().isNotEmpty);
       if (hadInput != nowHasInput) setState(() {});
     }
 
-    Widget kanaField(double width) {
-      final focusColor = switch (state) {
-        FieldState.correct => p.success,
-        FieldState.wrong => p.danger,
-        FieldState.normal => p.inkMuted,
-      };
-      return Theme(
-        data: Theme.of(context).copyWith(
-          inputDecorationTheme: Theme.of(context).inputDecorationTheme.copyWith(
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: Radii.smAll,
-                  borderSide: BorderSide(
-                    color: focusColor,
-                    width: state == FieldState.normal ? 1.5 : 1.8,
-                  ),
-                ),
-              ),
-        ),
-        child: KanaTextField(
-          key: ValueKey('mix_${_index}_${q.item.id}_$idx'),
-          width: width,
-          enabled: !_msChecked,
-          initial: _msInput[idx] ?? '',
-          state: state,
-          onChanged: onTextChanged,
-        ),
-      );
-    }
-
-    switch (b.type) {
-      case BlankType.text:
-        return kanaField(110);
-      case BlankType.sentence:
-      case BlankType.free:
-        return kanaField(200);
-      case BlankType.choice:
-        return Wrap(
-          key: ValueKey('mix_${_index}_${q.item.id}_$idx'),
-          spacing: Sp.x2,
-          runSpacing: Sp.x1,
-          children: [
-            for (final c in b.choicesJp)
-              ChoiceChip(
-                label: JpLabel(c),
-                selected: _msInput[idx] == c.jp,
-                onSelected: _msChecked
-                    ? null
-                    : (_) => setState(() => _msInput[idx] = c.jp),
-              ),
-          ],
-        );
-      case BlankType.option:
-        final val = _msInput[idx] ?? '';
-        return ActionChip(
-          key: ValueKey('mix_${_index}_${q.item.id}_$idx'),
-          label: Text(val.isEmpty ? '?' : val),
-          backgroundColor: state == FieldState.correct
-              ? p.successSubtle
-              : (state == FieldState.wrong ? p.dangerSubtle : null),
-          onPressed: _msChecked
-              ? null
-              : () => _pickOption(context, q.exercise.options, idx),
-        );
-    }
-  }
-
-  Future<void> _pickOption(
-      BuildContext context, List<MsOption> options, int idx) async {
-    final picked = await showModalBottomSheet<String>(
-      context: context,
-      builder: (c) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            for (final opt in options)
-              ListTile(
-                enabled: !opt.usedByExample,
-                leading: Text('${opt.key}.', style: AppText.bodyStrong),
-                title:
-                    JpTextView(opt.jp, size: JpSize.small, interactive: false),
-                onTap:
-                    opt.usedByExample ? null : () => Navigator.pop(c, opt.key),
-              ),
-          ],
-        ),
-      ),
+    return MsBlankField(
+      key: ValueKey('mix_${_index}_${q.item.id}_$idx'),
+      blank: b,
+      value: _msInput[idx] ?? '',
+      state: state,
+      options: q.exercise.options,
+      enabled: !_msChecked,
+      onChanged: onChanged,
     );
-    if (picked != null) {
-      setState(() => _msInput[idx] = picked);
-    }
   }
 
   Widget _vocabBody(MixVocabQuestion q, AppPalette p) {
@@ -442,13 +353,8 @@ class _MixSessionScreenState extends ConsumerState<MixSessionScreen> {
             style: AppText.caption.copyWith(color: p.inkMuted),
           ),
           const SizedBox(height: Sp.x4),
-          Container(
+          SurfaceCard(
             padding: const EdgeInsets.all(Sp.x5),
-            decoration: BoxDecoration(
-              color: p.surface,
-              borderRadius: Radii.lgAll,
-              border: Border.all(color: p.border),
-            ),
             child: Center(
               child: JpTextView(
                 word,
@@ -460,7 +366,14 @@ class _MixSessionScreenState extends ConsumerState<MixSessionScreen> {
           const SizedBox(height: Sp.x4),
           for (var i = 0; i < q.options.length; i++) ...[
             if (i > 0) const SizedBox(height: Sp.x2),
-            _vocabOption(q, q.options[i], p),
+            QuizOptionButton(
+              label: q.options[i],
+              answered: _vocabPicked != null,
+              isCorrect: q.options[i] == q.item.tr,
+              isSelected: q.options[i] == _vocabPicked,
+              textAlign: TextAlign.center,
+              onTap: () => _pickVocab(q, q.options[i]),
+            ),
           ],
           const Spacer(),
           if (_vocabPicked != null)
@@ -470,40 +383,6 @@ class _MixSessionScreenState extends ConsumerState<MixSessionScreen> {
             ),
         ],
       ),
-    );
-  }
-
-  Widget _vocabOption(MixVocabQuestion q, String opt, AppPalette p) {
-    final answered = _vocabPicked != null;
-    final isCorrect = opt == q.item.tr;
-    final isPicked = opt == _vocabPicked;
-
-    Color? bg;
-    Color? border;
-    Color? fg;
-    if (answered) {
-      if (isCorrect) {
-        bg = p.successSubtle;
-        border = p.success;
-        fg = p.success;
-      } else if (isPicked) {
-        bg = p.dangerSubtle;
-        border = p.danger;
-        fg = p.danger;
-      }
-    }
-
-    return OutlinedButton(
-      onPressed: answered ? null : () => _pickVocab(q, opt),
-      style: OutlinedButton.styleFrom(
-        backgroundColor: bg,
-        foregroundColor: fg ?? p.ink,
-        disabledForegroundColor: fg ?? p.inkMuted,
-        side: BorderSide(
-            color: border ?? p.border, width: border != null ? 1.8 : 1),
-        padding: const EdgeInsets.symmetric(vertical: Sp.x3, horizontal: Sp.x4),
-      ),
-      child: Text(opt, textAlign: TextAlign.center, style: AppText.bodyStrong),
     );
   }
 
@@ -540,29 +419,20 @@ class _MixSessionScreenState extends ConsumerState<MixSessionScreen> {
             style: AppText.overline.copyWith(color: p.inkMuted),
           ),
           const SizedBox(height: Sp.x2),
-          Container(
-            decoration: BoxDecoration(
-              color: p.surface,
-              borderRadius: Radii.lgAll,
-              border: Border.all(color: p.border),
-            ),
-            child: Column(
-              children: [
-                for (var i = 0; i < _wrong.length; i++) ...[
-                  if (i > 0) Divider(height: 1, thickness: 1, color: p.border),
-                  ListTile(
-                    title: Text(
-                      wrongText(_wrong[i]),
-                      style: AppText.jpSm(1).copyWith(color: p.ink),
-                    ),
-                    trailing: Text(
-                      'Bab ${_wrong[i].lesson}',
-                      style: AppText.caption.copyWith(color: p.inkMuted),
-                    ),
+          DividedCard(
+            children: [
+              for (final w in _wrong)
+                ListTile(
+                  title: Text(
+                    wrongText(w),
+                    style: AppText.jpSm(1).copyWith(color: p.ink),
                   ),
-                ],
-              ],
-            ),
+                  trailing: Text(
+                    'Bab ${w.lesson}',
+                    style: AppText.caption.copyWith(color: p.inkMuted),
+                  ),
+                ),
+            ],
           ),
           const SizedBox(height: Sp.x5),
           Text(

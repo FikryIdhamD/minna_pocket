@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../services/content_service/domain/providers/content_providers.dart';
 import '../../../../services/progress_service/domain/providers/user_data_provider.dart';
 import '../../../../shared/domain/models/mondaishuu.dart';
+import '../../../../shared/domain/models/user_data.dart';
 import '../../../../shared/theme/app_colors.dart';
 import '../../../../shared/theme/app_spacing.dart';
 import '../../../../shared/theme/text_theme.dart';
@@ -12,6 +13,7 @@ import '../../../../shared/utils/strings.dart';
 import '../../../../shared/widgets/app_icon.dart';
 import '../../../../shared/widgets/async_view.dart';
 import '../../../../shared/widgets/jp_text_view.dart';
+import '../../../../shared/widgets/surface_card.dart';
 
 class MondaishuuSetScreen extends ConsumerWidget {
   const MondaishuuSetScreen({super.key, required this.setId});
@@ -63,22 +65,10 @@ class MondaishuuSetScreen extends ConsumerWidget {
                   child: ListView(
                     padding: const EdgeInsets.all(Sp.screen),
                     children: [
-                      Container(
-                        decoration: BoxDecoration(
-                          color: p.surface,
-                          borderRadius: Radii.lgAll,
-                          border: Border.all(color: p.border),
-                        ),
-                        clipBehavior: Clip.antiAlias,
-                        child: Column(children: [
-                          for (var i = 0; i < set.exercises.length; i++) ...[
-                            if (i > 0)
-                              Divider(height: 1, thickness: 1, color: p.border),
-                            _exRow(context, set.exercises[i],
-                                msScores[set.exercises[i].id], p),
-                          ],
-                        ]),
-                      ),
+                      DividedCard(children: [
+                        for (final ex in set.exercises)
+                          _exRow(context, ex, msScores[ex.id], p),
+                      ]),
                       const SizedBox(height: Sp.x5),
                       OutlinedButton(
                         onPressed: () => context.push('/ms/$setId/result'),
@@ -96,7 +86,7 @@ class MondaishuuSetScreen extends ConsumerWidget {
   }
 
   Widget _exRow(
-      BuildContext context, MsExercise ex, dynamic score, AppPalette p) {
+      BuildContext context, MsExercise ex, MsScore? score, AppPalette p) {
     final perfect =
         score != null && score.best == score.total && score.total > 0;
     return InkWell(

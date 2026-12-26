@@ -5,12 +5,15 @@ import 'package:go_router/go_router.dart';
 import '../../../../services/content_service/domain/providers/content_providers.dart';
 import '../../../../services/progress_service/domain/providers/user_data_provider.dart';
 import '../../../../shared/domain/models/manifest.dart';
+import '../../../../shared/domain/models/mondaishuu.dart';
+import '../../../../shared/domain/models/user_data.dart';
 import '../../../../shared/theme/app_colors.dart';
 import '../../../../shared/theme/app_spacing.dart';
 import '../../../../shared/theme/text_theme.dart';
 import '../../../../shared/widgets/app_icon.dart';
 import '../../../../shared/widgets/async_view.dart';
 import '../../../../shared/widgets/jp_text_view.dart';
+import '../../../../shared/widgets/surface_card.dart';
 
 class PracticeHubScreen extends ConsumerWidget {
   const PracticeHubScreen({super.key});
@@ -36,13 +39,7 @@ class PracticeHubScreen extends ConsumerWidget {
                   children: [
                     Text('Latihan', style: AppText.title),
                     const SizedBox(height: Sp.x4),
-                    Container(
-                      decoration: BoxDecoration(
-                        color: p.surface,
-                        borderRadius: Radii.lgAll,
-                        border: Border.all(color: p.border),
-                      ),
-                      clipBehavior: Clip.antiAlias,
+                    SurfaceCard(
                       child: InkWell(
                         onTap: () => context.push('/mix'),
                         child: Padding(
@@ -84,23 +81,10 @@ class PracticeHubScreen extends ConsumerWidget {
                     Text('MONDAISHUU',
                         style: AppText.overline.copyWith(color: p.inkMuted)),
                     const SizedBox(height: Sp.x2),
-                    Container(
-                      decoration: BoxDecoration(
-                        color: p.surface,
-                        borderRadius: Radii.lgAll,
-                        border: Border.all(color: p.border),
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      child: Column(children: [
-                        for (var i = 0;
-                            i < manifest.mondaishuu.length;
-                            i++) ...[
-                          if (i > 0)
-                            Divider(height: 1, thickness: 1, color: p.border),
-                          _msRow(context, manifest.mondaishuu[i], msScores, p),
-                        ],
-                      ]),
-                    ),
+                    DividedCard(children: [
+                      for (final m in manifest.mondaishuu)
+                        _msRow(context, m, msScores, p),
+                    ]),
                     const SizedBox(height: Sp.x8),
                   ],
                 ),
@@ -112,16 +96,16 @@ class PracticeHubScreen extends ConsumerWidget {
     );
   }
 
-  Widget _msRow(BuildContext context, dynamic m, Map<String, dynamic> msScores,
-      AppPalette p) {
-    final lessons = m.lessons as List<int>;
+  Widget _msRow(BuildContext context, MondaishuuMeta m,
+      Map<String, MsScore> msScores, AppPalette p) {
+    final lessons = m.lessons;
     final lessonLabel = lessons.length > 1
         ? 'Bab ${lessons.first}–${lessons.last}'
         : 'Bab ${lessons.first}';
     var best = 0;
     for (final entry in msScores.entries) {
       if (entry.key.startsWith('${m.id}.')) {
-        best += (entry.value.best as int);
+        best += entry.value.best;
       }
     }
     return InkWell(

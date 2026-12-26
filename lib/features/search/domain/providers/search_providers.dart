@@ -6,6 +6,7 @@ import '../../../../shared/utils/answer_checker.dart';
 import '../../../../shared/utils/kana_input.dart';
 
 final _punct = RegExp(r'[\s。、，,．.・！？!?…「」『』（）()［］\[\]〜～~／/:：]');
+final _ws = RegExp(r'\s+');
 
 const _typeOrder = {
   'kosakata': 0,
@@ -21,10 +22,11 @@ int? _scoreEntry(
   required String qKana,
   required String qTr,
   required String qJp,
+  required RegExp? qTrWordRegex,
 }) {
-  final ro2 = e.ro.replaceAll(RegExp(r'\s+'), '');
+  final ro2 = e.ro.replaceAll(_ws, '');
   final kana2 = e.kana.replaceAll(_punct, '');
-  final jp2 = toHiragana(e.jp).replaceAll(RegExp(r'\s+'), '');
+  final jp2 = toHiragana(e.jp).replaceAll(_ws, '');
 
   if (isLatin) {
     if ((qRo.isNotEmpty && ro2 == qRo) ||
@@ -40,7 +42,7 @@ int? _scoreEntry(
       return 2;
     }
     final trLow = e.tr.toLowerCase();
-    if (qTr.isNotEmpty && RegExp(r'\b' + RegExp.escape(qTr)).hasMatch(trLow)) {
+    if (qTrWordRegex != null && qTrWordRegex.hasMatch(trLow)) {
       return 3;
     }
     if (qTr.isNotEmpty && trLow.contains(qTr)) {
@@ -62,12 +64,13 @@ List<SearchEntry> filterSearchEntries(List<SearchEntry> entries, String query) {
   if (q.isEmpty) return const [];
 
   final isLatin = RegExp(r'[a-z]').hasMatch(q);
-  final qRo = isLatin ? q.replaceAll(RegExp(r'\s+'), '') : '';
-  final qKana = isLatin
-      ? toHiragana(romajiToHiraganaFinal(q)).replaceAll(RegExp(r'\s+'), '')
-      : '';
+  final qRo = isLatin ? q.replaceAll(_ws, '') : '';
+  final qKana =
+      isLatin ? toHiragana(romajiToHiraganaFinal(q)).replaceAll(_ws, '') : '';
   final qTr = isLatin ? q : '';
-  final qJp = isLatin ? '' : toHiragana(q).replaceAll(RegExp(r'\s+'), '');
+  final qTrWordRegex =
+      qTr.isNotEmpty ? RegExp(r'\b' + RegExp.escape(qTr)) : null;
+  final qJp = isLatin ? '' : toHiragana(q).replaceAll(_ws, '');
 
   final scored = <(int score, SearchEntry entry)>[];
   for (final e in entries) {
@@ -78,6 +81,7 @@ List<SearchEntry> filterSearchEntries(List<SearchEntry> entries, String query) {
       qKana: qKana,
       qTr: qTr,
       qJp: qJp,
+      qTrWordRegex: qTrWordRegex,
     );
     if (sc != null) scored.add((sc, e));
   }

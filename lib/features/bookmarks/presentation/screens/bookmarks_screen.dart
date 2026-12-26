@@ -9,6 +9,7 @@ import '../../../../shared/theme/app_spacing.dart';
 import '../../../../shared/theme/text_theme.dart';
 import '../../../../shared/utils/strings.dart';
 import '../../../../shared/widgets/app_icon.dart';
+import '../../../../shared/widgets/surface_card.dart';
 import '../../../search/domain/providers/route_for_ref.dart';
 
 class BookmarksScreen extends ConsumerStatefulWidget {
@@ -124,24 +125,10 @@ class _BookmarksScreenState extends ConsumerState<BookmarksScreen> {
                           padding: const EdgeInsets.fromLTRB(
                               Sp.screen, Sp.x2, Sp.screen, Sp.x6),
                           children: [
-                            Container(
-                              decoration: BoxDecoration(
-                                color: p.surface,
-                                borderRadius: Radii.lgAll,
-                                border: Border.all(color: p.border),
-                              ),
-                              child: Column(
-                                children: [
-                                  for (var i = 0; i < list.length; i++) ...[
-                                    if (i > 0)
-                                      Divider(
-                                          height: 1,
-                                          thickness: 1,
-                                          color: p.border),
-                                    _row(context, list[i], p),
-                                  ],
-                                ],
-                              ),
+                            DividedCard(
+                              children: [
+                                for (final b in list) _row(context, b, p),
+                              ],
                             ),
                           ],
                         ),

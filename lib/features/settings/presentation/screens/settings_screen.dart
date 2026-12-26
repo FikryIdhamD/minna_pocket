@@ -13,9 +13,11 @@ import '../../../../shared/domain/providers/settings_provider.dart';
 import '../../../../shared/theme/app_colors.dart';
 import '../../../../shared/theme/app_spacing.dart';
 import '../../../../shared/theme/text_theme.dart';
+import '../../../../shared/utils/app_helpers.dart';
 import '../../../../shared/utils/strings.dart';
 import '../../../../shared/widgets/app_icon.dart';
 import '../../../../shared/widgets/jp_text_view.dart';
+import '../../../../shared/widgets/surface_card.dart';
 import '../../../ai_assist/data/datasource/ai_cache.dart';
 import '../../../ai_assist/data/datasource/ai_key_store.dart';
 
@@ -28,13 +30,6 @@ class SettingsScreen extends ConsumerWidget {
       JpToken(s: 'わたしはマイク・ミラーです。', ro: 'Watashi wa Maiku Miraa desu.'),
     ],
   );
-
-  String _yyyymmdd() {
-    final n = DateTime.now();
-    return '${n.year.toString().padLeft(4, '0')}'
-        '${n.month.toString().padLeft(2, '0')}'
-        '${n.day.toString().padLeft(2, '0')}';
-  }
 
   String _providerLabel(AiProvider p) => switch (p) {
         AiProvider.anthropic => 'Claude',
@@ -342,28 +337,11 @@ class SettingsScreen extends ConsumerWidget {
     );
   }
 
-  Widget _card(AppPalette p, Widget child) {
-    return Container(
-      padding: const EdgeInsets.all(Sp.x4),
-      decoration: BoxDecoration(
-        color: p.surface,
-        borderRadius: Radii.lgAll,
-        border: Border.all(color: p.border),
-      ),
-      child: child,
-    );
-  }
+  Widget _card(AppPalette p, Widget child) =>
+      SurfaceCard(padding: const EdgeInsets.all(Sp.x4), child: child);
 
-  Widget _listCard(AppPalette p, List<Widget> children) {
-    return Container(
-      decoration: BoxDecoration(
-        color: p.surface,
-        borderRadius: Radii.lgAll,
-        border: Border.all(color: p.border),
-      ),
-      child: Column(children: children),
-    );
-  }
+  Widget _listCard(AppPalette p, List<Widget> children) =>
+      SurfaceCard(child: Column(children: children));
 
   Future<void> _checkTts(BuildContext context, WidgetRef ref) async {
     final ok = await ref.read(ttsServiceProvider).isJapaneseAvailable();
@@ -394,7 +372,7 @@ class SettingsScreen extends ConsumerWidget {
   Future<void> _backup(BuildContext context, WidgetRef ref) async {
     final json = ref.read(userDataProvider.notifier).exportBackupJson();
     final saved = await FilePicker.platform.saveFile(
-      fileName: 'minna_pocket_backup_${_yyyymmdd()}.json',
+      fileName: 'minna_pocket_backup_${formatYyyymmdd(DateTime.now())}.json',
       bytes: utf8.encode(json),
     );
     if (saved != null && context.mounted) {

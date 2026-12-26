@@ -13,6 +13,7 @@ import '../../../../shared/theme/text_theme.dart';
 import '../../../../shared/widgets/app_icon.dart';
 import '../../../../shared/widgets/async_view.dart';
 import '../../../../shared/widgets/content_blocks.dart';
+import '../../../../shared/widgets/surface_card.dart';
 
 class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({super.key});
@@ -147,38 +148,29 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         const SizedBox(height: Sp.x6),
         Expanded(
           child: ListView(children: [
-            Container(
-              decoration: BoxDecoration(
-                color: p.surface,
-                borderRadius: Radii.lgAll,
-                border: Border.all(color: p.border),
-              ),
-              child: Column(children: [
-                for (var i = 0; i < items.length; i++) ...[
-                  if (i > 0) Divider(height: 1, thickness: 1, color: p.border),
-                  Padding(
-                    padding: const EdgeInsets.all(Sp.x4),
-                    child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          AppIcon(items[i].$1, color: p.primary),
-                          const SizedBox(width: Sp.x3),
-                          Expanded(
-                            child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(items[i].$2, style: AppText.bodyStrong),
-                                  const SizedBox(height: 2),
-                                  Text(items[i].$3,
-                                      style: AppText.bodySm
-                                          .copyWith(color: p.inkMuted)),
-                                ]),
-                          ),
-                        ]),
-                  ),
-                ],
-              ]),
-            ),
+            DividedCard(children: [
+              for (final item in items)
+                Padding(
+                  padding: const EdgeInsets.all(Sp.x4),
+                  child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        AppIcon(item.$1, color: p.primary),
+                        const SizedBox(width: Sp.x3),
+                        Expanded(
+                          child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(item.$2, style: AppText.bodyStrong),
+                                const SizedBox(height: 2),
+                                Text(item.$3,
+                                    style: AppText.bodySm
+                                        .copyWith(color: p.inkMuted)),
+                              ]),
+                        ),
+                      ]),
+                ),
+            ]),
           ]),
         ),
         const SizedBox(height: Sp.x3),
@@ -207,13 +199,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           child: const Text('Mulai dari awal di Beranda'),
         ),
         const SizedBox(height: Sp.x5),
-        Container(
+        SurfaceCard(
           padding: const EdgeInsets.all(Sp.x4),
-          decoration: BoxDecoration(
-            color: p.surface,
-            borderRadius: Radii.lgAll,
-            border: Border.all(color: p.border),
-          ),
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text('Atau sudah belajar sampai bab …', style: AppText.headline),

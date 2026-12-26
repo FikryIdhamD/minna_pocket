@@ -8,6 +8,7 @@ import '../../../../shared/theme/app_colors.dart';
 import '../../../../shared/theme/app_spacing.dart';
 import '../../../../shared/theme/text_theme.dart';
 import '../../../../shared/widgets/app_icon.dart';
+import '../../../../shared/widgets/surface_card.dart';
 
 class MoreScreen extends ConsumerWidget {
   const MoreScreen({super.key});
@@ -30,60 +31,50 @@ class MoreScreen extends ConsumerWidget {
             child: ListView(
               padding: const EdgeInsets.all(Sp.screen),
               children: [
-                Container(
-                  decoration: BoxDecoration(
-                    color: p.surface,
-                    borderRadius: Radii.lgAll,
-                    border: Border.all(color: p.border),
-                  ),
-                  child: Column(
-                    children: [
-                      ListTile(
-                        leading: AppIcon(AppIcons.search, color: p.ink),
-                        title: const Text('Pencarian'),
-                        trailing:
-                            AppIcon(AppIcons.chevronRight, color: p.inkMuted),
-                        onTap: () => context.push('/search'),
-                      ),
-                      Divider(height: 1, thickness: 1, color: p.border),
-                      ListTile(
-                        leading: AppIcon(AppIcons.star, color: p.ink),
-                        title: const Text('Tersimpan'),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (bookmarkCount > 0)
-                              Padding(
-                                padding: const EdgeInsets.only(right: Sp.x2),
-                                child: Text(
-                                  '$bookmarkCount',
-                                  style: AppText.bodySm
-                                      .copyWith(color: p.inkMuted),
-                                ),
+                DividedCard(
+                  children: [
+                    ListTile(
+                      leading: AppIcon(AppIcons.search, color: p.ink),
+                      title: const Text('Pencarian'),
+                      trailing:
+                          AppIcon(AppIcons.chevronRight, color: p.inkMuted),
+                      onTap: () => context.push('/search'),
+                    ),
+                    ListTile(
+                      leading: AppIcon(AppIcons.star, color: p.ink),
+                      title: const Text('Tersimpan'),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (bookmarkCount > 0)
+                            Padding(
+                              padding: const EdgeInsets.only(right: Sp.x2),
+                              child: Text(
+                                '$bookmarkCount',
+                                style:
+                                    AppText.bodySm.copyWith(color: p.inkMuted),
                               ),
-                            AppIcon(AppIcons.chevronRight, color: p.inkMuted),
-                          ],
-                        ),
-                        onTap: () => context.push('/bookmarks'),
+                            ),
+                          AppIcon(AppIcons.chevronRight, color: p.inkMuted),
+                        ],
                       ),
-                      Divider(height: 1, thickness: 1, color: p.border),
-                      ListTile(
-                        leading: AppIcon(AppIcons.settings, color: p.ink),
-                        title: const Text('Pengaturan'),
-                        trailing:
-                            AppIcon(AppIcons.chevronRight, color: p.inkMuted),
-                        onTap: () => context.push('/settings'),
-                      ),
-                      Divider(height: 1, thickness: 1, color: p.border),
-                      ListTile(
-                        leading: AppIcon(AppIcons.info, color: p.ink),
-                        title: const Text('Tentang'),
-                        trailing:
-                            AppIcon(AppIcons.chevronRight, color: p.inkMuted),
-                        onTap: () => _showAbout(context, dataVersion),
-                      ),
-                    ],
-                  ),
+                      onTap: () => context.push('/bookmarks'),
+                    ),
+                    ListTile(
+                      leading: AppIcon(AppIcons.settings, color: p.ink),
+                      title: const Text('Pengaturan'),
+                      trailing:
+                          AppIcon(AppIcons.chevronRight, color: p.inkMuted),
+                      onTap: () => context.push('/settings'),
+                    ),
+                    ListTile(
+                      leading: AppIcon(AppIcons.info, color: p.ink),
+                      title: const Text('Tentang'),
+                      trailing:
+                          AppIcon(AppIcons.chevronRight, color: p.inkMuted),
+                      onTap: () => _showAbout(context, dataVersion),
+                    ),
+                  ],
                 ),
               ],
             ),

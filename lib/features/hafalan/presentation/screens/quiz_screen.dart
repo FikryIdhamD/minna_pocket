@@ -12,6 +12,7 @@ import '../../../../shared/utils/srs.dart';
 import '../../../../shared/utils/strings.dart';
 import '../../../../shared/widgets/app_icon.dart';
 import '../../../../shared/widgets/async_view.dart';
+import '../../../../shared/widgets/surface_card.dart';
 import '../../domain/providers/quiz_builder.dart';
 import 'flashcard_screen.dart';
 
@@ -189,7 +190,13 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
         const SizedBox(height: Sp.x4),
         for (var i = 0; i < q.options.length; i++) ...[
           if (i > 0) const SizedBox(height: Sp.x2),
-          _optionButton(q, q.options[i], p),
+          QuizOptionButton(
+            label: q.options[i],
+            answered: _selected != null,
+            isCorrect: q.options[i] == q.correctAnswer,
+            isSelected: q.options[i] == _selected,
+            onTap: () => _pick(q, q.options[i]),
+          ),
         ],
         const Spacer(),
         if (isWrongPick)
@@ -198,40 +205,6 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
             child: const Text('Berikutnya'),
           ),
       ],
-    );
-  }
-
-  Widget _optionButton(QuizQuestion q, String opt, AppPalette p) {
-    final answered = _selected != null;
-    final isCorrect = opt == q.correctAnswer;
-    final isSelected = opt == _selected;
-
-    Color? bg;
-    Color? border;
-    Color? fg;
-    if (answered) {
-      if (isCorrect) {
-        bg = p.successSubtle;
-        border = p.success;
-        fg = p.success;
-      } else if (isSelected) {
-        bg = p.dangerSubtle;
-        border = p.danger;
-        fg = p.danger;
-      }
-    }
-
-    return OutlinedButton(
-      onPressed: answered ? null : () => _pick(q, opt),
-      style: OutlinedButton.styleFrom(
-        backgroundColor: bg,
-        foregroundColor: fg ?? p.ink,
-        disabledForegroundColor: fg ?? p.inkMuted,
-        side: BorderSide(
-            color: border ?? p.border, width: border != null ? 1.8 : 1),
-        padding: const EdgeInsets.symmetric(vertical: Sp.x3, horizontal: Sp.x4),
-      ),
-      child: Text(opt, style: AppText.bodyStrong),
     );
   }
 

@@ -13,6 +13,7 @@ import '../../../../shared/widgets/async_view.dart';
 import '../../../../shared/widgets/jp_actions.dart';
 import '../../../../shared/widgets/jp_text_view.dart';
 import '../../../../shared/widgets/section_scaffold.dart';
+import '../../../../shared/widgets/surface_card.dart';
 
 class KosakataScreen extends ConsumerWidget {
   const KosakataScreen({super.key, required this.lesson});
@@ -52,21 +53,11 @@ class KosakataScreen extends ConsumerWidget {
                   padding: const EdgeInsets.symmetric(vertical: Sp.x4),
                   child: Divider(height: 1, thickness: 1, color: p.border),
                 ),
-              Container(
+              DividedCard(
                 margin: const EdgeInsets.only(bottom: Sp.x3),
-                decoration: BoxDecoration(
-                  color: p.surface,
-                  borderRadius: Radii.lgAll,
-                  border: Border.all(color: p.border),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: Column(children: [
-                  for (var i = 0; i < g.items.length; i++) ...[
-                    if (i > 0)
-                      Divider(height: 1, thickness: 1, color: p.border),
-                    _KosakataRow(item: g.items[i]),
-                  ],
-                ]),
+                children: [
+                  for (final it in g.items) _KosakataRow(item: it),
+                ],
               ),
             ],
           ],
