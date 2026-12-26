@@ -27,3 +27,9 @@ flutter build apk --release --flavor book1 -t lib/main/main_book1.dart
 
 Hasil build berada di `build/app/outputs/flutter-apk/app-book1-release.apk`.  
 Untuk rilis produksi dengan tanda tangan *keystore* sendiri (bukan debug key), siapkan `android/key.properties` sesuai panduan di [docs/08_Build_Rilis.md](docs/08_Build_Rilis.md).
+
+## Pengembangan Cloud / Remote
+
+- **Firebase Studio (Project IDX):** impor repo GitHub ini; environment otomatis memakai [`.idx/dev.nix`](.idx/dev.nix) dengan preview Android Emulator untuk flavor `book1`.
+- **GitHub Codespaces / Devcontainer:** buka lewat Codespaces atau VS Code Dev Containers ([`.devcontainer/`](.devcontainer/)), lalu jalankan `flutter analyze`, `flutter test`, dan `flutter build apk --debug --flavor book1 -t lib/main/main_book1.dart`.
+- **GitHub Actions CI:** setiap push/PR ke `main` menjalankan validasi data (`tools/validate.py book1`), `flutter analyze`, `flutter test`, serta mengunggah artifact `minna-pocket-book1-debug` ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)). Build APK rilis bertanda tangan tetap dipicu lewat tag `v*` di [`.github/workflows/build-apk.yml`](.github/workflows/build-apk.yml).
