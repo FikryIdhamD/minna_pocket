@@ -49,9 +49,20 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
-      - run: flutter build apk --debug --flavor book1 -t lib/main/main_book1.dart
+      - run: flutter build apk --debug --flavor book1 -t lib/main/main_book1.dart --target-platform android-arm64
       - uses: actions/upload-artifact@v4
         with:
           name: minna-pocket-book1-debug
           path: build/app/outputs/flutter-apk/app-book1-debug.apk
           retention-days: 7
+      - name: Distribute to Firebase App Distribution
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        if: env.FIREBASE_SERVICE_ACCOUNT != ''
+        uses: wzieba/Firebase-Distribution-Github-Action@v1
+        with:
+          appId: 1:925802260896:android:f23410497c43236c24dcc5
+          serviceCredentialsFileContent: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          groups: testers
+          file: build/app/outputs/flutter-apk/app-book1-debug.apk
+          releaseNotes: ${{ github.event.head_commit.message || 'CI build' }}
